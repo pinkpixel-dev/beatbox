@@ -2,16 +2,11 @@
 
 :root {
   color-scheme: dark;
-  --beatbox-bg: #05030a;
-  --beatbox-surface: rgba(18, 10, 28, 0.84);
-  --beatbox-surface-strong: rgba(28, 16, 40, 0.95);
-  --beatbox-border: rgba(255, 255, 255, 0.08);
   --beatbox-text: #fff7fb;
-  --beatbox-muted: rgba(255, 240, 249, 0.68);
+  --beatbox-muted: rgba(255, 233, 247, 0.68);
+  --beatbox-line: rgba(255, 255, 255, 0.08);
   --beatbox-pink: #ec4899;
   --beatbox-purple: #8b5cf6;
-  --beatbox-cyan: #67e8f9;
-  --beatbox-shadow: 0 24px 50px rgba(8, 4, 18, 0.45);
 }
 
 * {
@@ -28,9 +23,8 @@ body {
   margin: 0;
   min-height: 100vh;
   background:
-    radial-gradient(circle at top left, rgba(236, 72, 153, 0.24), transparent 38%),
-    radial-gradient(circle at 100% 20%, rgba(103, 232, 249, 0.16), transparent 30%),
-    linear-gradient(180deg, #0c0716 0%, #05030a 100%);
+    radial-gradient(circle at top left, rgba(236, 72, 153, 0.18), transparent 34%),
+    linear-gradient(180deg, #08050f 0%, #04020a 100%);
   color: var(--beatbox-text);
   font-family: "Space Grotesk", "Segoe UI", sans-serif;
 }
@@ -43,136 +37,126 @@ input {
 
 button,
 select {
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: var(--beatbox-text);
-  transition:
-    transform 160ms ease,
-    border-color 160ms ease,
-    background 160ms ease,
-    opacity 160ms ease;
-}
-
-button:hover,
-select:hover {
-  transform: translateY(-1px);
-  border-color: rgba(236, 72, 153, 0.5);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-  transform: none;
+  color: inherit;
 }
 
 .beatbox-shell {
   position: relative;
   display: grid;
-  gap: 0.9rem;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 0;
   min-height: 100vh;
-  padding: 0.9rem;
-}
-
-.beatbox-shell::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-  background-size: 32px 32px;
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9), transparent);
 }
 
 .beatbox-hidden-input {
   display: none;
 }
 
-.beatbox-toolbar,
-.beatbox-hero,
-.beatbox-settings-panel,
-.beatbox-stage-shell,
-.beatbox-playlist {
-  position: relative;
-  overflow: hidden;
-  border: 1px solid var(--beatbox-border);
-  border-radius: 24px;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.02));
-  box-shadow: var(--beatbox-shadow);
-  backdrop-filter: blur(18px);
+.beatbox-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 2.55rem;
+  padding: 0 0.25rem 0 0;
+  border-bottom: 1px solid rgba(236, 72, 153, 0.24);
+  background: rgba(8, 5, 15, 0.92);
 }
 
-.beatbox-toolbar,
-.beatbox-hero,
-.beatbox-settings-panel,
-.beatbox-stage-shell,
-.beatbox-playlist {
-  padding: 1rem;
-}
-
-.beatbox-kicker,
-.beatbox-section-label,
-.beatbox-chip,
-.beatbox-toolbar-select span,
-.beatbox-status-grid span {
-  font-size: 0.7rem;
-  letter-spacing: 0.16em;
+.beatbox-header-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding-left: 0.6rem;
   text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ff84c6;
+}
+
+.beatbox-header-title small {
+  letter-spacing: 0.08em;
+  font-size: 0.7rem;
   color: var(--beatbox-muted);
 }
 
-.beatbox-toolbar h1,
-.beatbox-hero h2,
-.beatbox-stage-header h2,
-.beatbox-playlist h2,
-.beatbox-settings-header h2 {
-  margin: 0;
-  font-family: "Clash Display", "Space Grotesk", sans-serif;
-  line-height: 0.98;
+.beatbox-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
 }
 
-.beatbox-toolbar {
+.beatbox-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  color: rgba(255, 241, 248, 0.9);
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.beatbox-icon-button svg {
+  inline-size: 1.05rem;
+  block-size: 1.05rem;
+}
+
+.beatbox-icon-button:hover:not(:disabled),
+.beatbox-icon-button.is-active {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.beatbox-icon-button.is-primary {
+  inline-size: 2.6rem;
+  block-size: 2.6rem;
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.95), rgba(139, 92, 246, 0.95));
+}
+
+.beatbox-icon-button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.beatbox-stage-view {
+  position: relative;
+  min-height: 0;
+  overflow: hidden;
+  background: #09060f;
+}
+
+.beatbox-stage-view.is-empty {
   display: grid;
-  gap: 0.9rem;
-  background:
-    linear-gradient(135deg, rgba(236, 72, 153, 0.14), rgba(139, 92, 246, 0.08)),
-    linear-gradient(180deg, rgba(255, 255, 255, 0.03), rgba(255, 255, 255, 0.01));
+  place-items: center;
 }
 
-.beatbox-toolbar h1 {
-  font-size: clamp(2rem, 8vw, 3.6rem);
+.beatbox-stage-view.is-loaded {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
 }
 
-.beatbox-toolbar-summary,
-.beatbox-summary,
-.beatbox-stage-header p,
-.beatbox-playlist-header p,
-.beatbox-empty-state p,
-.beatbox-settings-header p,
-.beatbox-toggle-card span {
-  margin: 0;
-  color: var(--beatbox-muted);
-  line-height: 1.5;
-}
-
-.beatbox-toolbar-actions {
+.beatbox-empty-state {
   display: grid;
   gap: 0.75rem;
+  place-items: center;
 }
 
-.beatbox-toolbar-actions button,
-.beatbox-toolbar-select select {
-  min-height: 2.85rem;
+.beatbox-empty-button {
+  min-width: 9.5rem;
+  min-height: 2.75rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--beatbox-line);
   border-radius: 999px;
-  padding: 0.75rem 0.95rem;
+  background: rgba(255, 255, 255, 0.03);
   cursor: pointer;
-}
-
-.beatbox-toolbar-select {
-  display: grid;
-  gap: 0.45rem;
 }
 
 .beatbox-primary {
@@ -180,211 +164,229 @@ button:disabled {
   border-color: transparent;
 }
 
-.beatbox-settings-header,
 .beatbox-stage-header,
-.beatbox-playlist-header {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  align-items: end;
-}
-
-.beatbox-toggle-grid {
-  display: grid;
-  gap: 0.75rem;
-  margin-top: 1rem;
-}
-
-.beatbox-toggle-card {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.85rem;
-  padding: 0.95rem;
-  border-radius: 20px;
-  background: rgba(7, 5, 13, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.beatbox-toggle-card input {
-  inline-size: 1rem;
-  block-size: 1rem;
-  margin-top: 0.2rem;
-}
-
-.beatbox-toggle-card strong {
-  display: block;
-  margin-bottom: 0.2rem;
-}
-
-.beatbox-hero {
-  display: grid;
-  gap: 1rem;
-}
-
-.beatbox-hero-compact {
-  padding-top: 0.9rem;
-  padding-bottom: 0.9rem;
-}
-
-.beatbox-chip {
-  display: inline-flex;
-  padding: 0.4rem 0.7rem;
-  border-radius: 999px;
-  border: 1px solid rgba(236, 72, 153, 0.24);
-  margin-bottom: 0.85rem;
-}
-
-.beatbox-status-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.75rem;
-}
-
-.beatbox-status-grid div {
-  padding: 0.85rem;
-  border-radius: 18px;
-  background: rgba(7, 5, 13, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.beatbox-status-grid strong {
-  display: block;
-  margin-top: 0.35rem;
-}
-
-.beatbox-stage-meta {
-  text-align: right;
-}
-
-.beatbox-stage-meta strong {
-  display: block;
-  margin-top: 0.2rem;
-  color: var(--beatbox-text);
-}
-
-.beatbox-stage {
+.beatbox-stage-footer {
   position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.55rem 0.65rem;
+  background: linear-gradient(180deg, rgba(8, 5, 15, 0.92), rgba(8, 5, 15, 0.72));
+}
+
+.beatbox-track-chip {
   overflow: hidden;
-  min-height: 20rem;
-  margin-top: 1rem;
-  border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #130d1d;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.88rem;
+  color: #fff1f8;
+}
+
+.beatbox-stage-header-right {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--beatbox-muted);
+}
+
+.beatbox-canvas-shell {
+  position: relative;
+  min-height: 0;
+  inline-size: 100%;
+  block-size: 100%;
+  background: #110b18;
 }
 
 .beatbox-canvas {
   display: block;
-  width: 100%;
-  height: 20rem;
+  inline-size: 100%;
+  block-size: 100%;
 }
 
-.beatbox-stage-overlay {
-  position: absolute;
-  inset: auto 0 0 0;
+.beatbox-stage-footer {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.55rem;
+}
+
+.beatbox-transport {
   display: flex;
-  justify-content: space-between;
-  gap: 1rem;
-  padding: 0.95rem 1rem;
-  background: linear-gradient(180deg, transparent, rgba(5, 3, 10, 0.88));
+  justify-content: center;
+  gap: 0.45rem;
 }
 
-.beatbox-stage-overlay strong {
+.beatbox-progress-track {
+  overflow: hidden;
+  block-size: 0.35rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.beatbox-progress-track span {
   display: block;
-  margin-top: 0.2rem;
+  block-size: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.95), rgba(139, 92, 246, 0.95));
 }
 
-.beatbox-controls {
+.beatbox-modal-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
+  padding: 0.6rem;
+  background: rgba(2, 1, 5, 0.64);
+  backdrop-filter: blur(10px);
+}
+
+.beatbox-modal {
+  display: grid;
+  gap: 0.8rem;
+  margin-top: 0.15rem;
+  max-height: calc(100vh - 6rem);
+  padding: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 22px;
+  background: linear-gradient(180deg, rgba(19, 12, 28, 0.96), rgba(10, 7, 16, 0.98));
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+}
+
+.beatbox-settings-modal {
+  max-width: none;
+}
+
+.beatbox-modal-header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
   gap: 0.75rem;
 }
 
-.beatbox-controls button {
-  min-height: 2.75rem;
-  padding: 0.7rem 0.9rem;
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.beatbox-empty-state {
-  padding: 1rem;
-  border-radius: 20px;
-  background: rgba(7, 5, 13, 0.45);
-}
-
-.beatbox-track-list {
-  display: grid;
-  gap: 0.7rem;
-  padding: 0;
-  margin: 1rem 0 0;
-  list-style: none;
-}
-
-.beatbox-track {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 0.65rem;
-  align-items: center;
-  padding: 0.4rem;
-  border-radius: 20px;
-  background: rgba(7, 5, 13, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.beatbox-track.is-active {
-  border-color: rgba(236, 72, 153, 0.45);
-  background: linear-gradient(180deg, rgba(236, 72, 153, 0.12), rgba(139, 92, 246, 0.12));
-}
-
-.beatbox-track-main,
-.beatbox-track-remove {
-  width: 100%;
-  text-align: left;
-  border-radius: 16px;
-  padding: 0.75rem 0.85rem;
-  cursor: pointer;
-}
-
-.beatbox-track-main span,
-.beatbox-track-main small {
+.beatbox-modal-title {
   display: block;
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
 }
 
-.beatbox-track-main small {
-  margin-top: 0.18rem;
+.beatbox-modal-header small {
+  display: block;
+  margin-top: 0.22rem;
   color: var(--beatbox-muted);
 }
 
-.beatbox-track-remove {
-  width: auto;
+.beatbox-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  border: 1px solid var(--beatbox-line);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.beatbox-modal-list {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  overflow: auto;
+}
+
+.beatbox-modal-item {
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.beatbox-modal-item.is-active {
+  border-color: rgba(236, 72, 153, 0.44);
+}
+
+.beatbox-modal-item-button {
+  width: 100%;
+  padding: 0.85rem 0.95rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.beatbox-modal-item-button.is-delete {
+  color: #ffd2df;
+}
+
+.beatbox-modal-item-button span,
+.beatbox-modal-item-button small {
+  display: block;
+}
+
+.beatbox-modal-item-button small {
+  margin-top: 0.2rem;
+  color: var(--beatbox-muted);
+}
+
+.beatbox-field,
+.beatbox-toggle {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.beatbox-field span,
+.beatbox-meta-grid span {
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--beatbox-muted);
+}
+
+.beatbox-field select {
+  min-height: 2.7rem;
+  padding: 0.7rem 0.8rem;
+  border: 1px solid var(--beatbox-line);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.beatbox-toggle {
+  grid-template-columns: auto 1fr;
+  align-items: center;
+}
+
+.beatbox-meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.3rem;
+}
+
+.beatbox-meta-grid div {
+  padding: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.beatbox-meta-grid strong {
+  display: block;
+  margin-top: 0.25rem;
 }
 
 .beatbox-error {
   margin: 0;
+  padding: 0.5rem 0.75rem 0.7rem;
   color: #fecdd3;
-}
-
-@media (max-width: 680px) {
-  .beatbox-status-grid,
-  .beatbox-controls {
-    grid-template-columns: 1fr 1fr;
-  }
-
-  .beatbox-settings-header,
-  .beatbox-stage-header,
-  .beatbox-playlist-header,
-  .beatbox-stage-overlay,
-  .beatbox-track {
-    flex-direction: column;
-    align-items: stretch;
-    grid-template-columns: 1fr;
-  }
-
-  .beatbox-stage-meta {
-    text-align: left;
-  }
-
-  .beatbox-canvas {
-    height: 17rem;
-  }
+  font-size: 0.82rem;
 }

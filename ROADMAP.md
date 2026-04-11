@@ -14,6 +14,7 @@
 - [ ] Add host-to-webview messaging for saved preferences and command handling
 - [ ] Persist the selected visualizer and queue metadata between sessions
 - [ ] Move the current in-memory settings toggles into real extension-backed preferences
+- [ ] Refine the visualizer-first shell until the empty state, overlays, and header icons feel final
 - [ ] Tighten remaining playback edge cases around invalid media and queue mutations
 
 ## Phase 2

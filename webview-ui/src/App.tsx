@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { VisualizerCanvas } from './components/VisualizerCanvas';
 import type { PlaylistTrack } from './types';
 import { visualizers } from './visualizers';
-
-const VISUALIZER_DESCRIPTION =
-  'A shared renderer slot for the BeatBox migration pipeline, starting with Pixel Party.';
 
 export function App() {
   const [playlist, setPlaylist] = useState<PlaylistTrack[]>([]);
@@ -14,22 +12,25 @@ export function App() {
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAudioReady, setIsAudioReady] = useState(false);
+  const [isPlaylistOpen, setIsPlaylistOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [deleteMode, setDeleteMode] = useState(false);
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
   const [loopPlaylist, setLoopPlaylist] = useState(true);
-  const [compactHero, setCompactHero] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const playlistRef = useRef<PlaylistTrack[]>([]);
   const isPlayingRef = useRef(false);
+  const dragTrackIdRef = useRef<string | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
   const selectedVisualizer =
     visualizers.find((entry) => entry.id === selectedVisualizerId) ?? visualizers[0];
-  const playlistSummary = useMemo(
-    () => `${playlist.length} track${playlist.length === 1 ? '' : 's'} queued`,
+  const hasTracks = playlist.length > 0;
+  const queueLabel = useMemo(
+    () => `${playlist.length} track${playlist.length === 1 ? '' : 's'}`,
     [playlist.length]
   );
 
@@ -169,7 +170,7 @@ export function App() {
 
   const playCurrentTrack = async () => {
     if (!activeTrack) {
-      setErrorMessage('Load some MP3, WAV, M4A, or OGG files to start a playlist.');
+      setErrorMessage('Load audio to start BeatBox.');
       return;
     }
 
@@ -189,8 +190,17 @@ export function App() {
     setIsPlaying(false);
   };
 
+  const togglePlayback = () => {
+    if (isPlaying) {
+      pausePlayback();
+      return;
+    }
+
+    void playCurrentTrack();
+  };
+
   const skipTrack = () => {
-    if (playlist.length === 0) {
+    if (!hasTracks) {
       return;
     }
 
@@ -204,7 +214,7 @@ export function App() {
   };
 
   const previousTrack = () => {
-    if (playlist.length === 0) {
+    if (!hasTracks) {
       return;
     }
 
@@ -235,13 +245,10 @@ export function App() {
     }));
 
     setPlaylist((current) => {
-      const shouldStartAtFirstNewTrack = current.length === 0;
       const nextPlaylist = [...current, ...nextTracks];
-
-      if (shouldStartAtFirstNewTrack) {
+      if (current.length === 0) {
         setCurrentIndex(0);
       }
-
       return nextPlaylist;
     });
 
@@ -254,16 +261,16 @@ export function App() {
 
   const clearPlaylist = () => {
     pausePlayback();
-
     setPlaylist((current) => {
       for (const track of current) {
         URL.revokeObjectURL(track.objectUrl);
       }
       return [];
     });
-
     setCurrentIndex(0);
     setProgress(0);
+    setDeleteMode(false);
+    setIsPlaylistOpen(false);
     setErrorMessage(null);
 
     if (audioRef.current) {
@@ -286,20 +293,61 @@ export function App() {
       if (nextPlaylist.length === 0) {
         pausePlayback();
         setCurrentIndex(0);
+        setIsPlaylistOpen(false);
         return [];
       }
 
-      if (removedIndex >= 0 && removedIndex < currentIndex) {
+      if (removedIndex === currentIndex) {
+        if (currentIndex >= nextPlaylist.length) {
+          setCurrentIndex(nextPlaylist.length - 1);
+        }
+      } else if (removedIndex >= 0 && removedIndex < currentIndex) {
         setCurrentIndex((index) => Math.max(0, index - 1));
-      } else if (currentIndex >= nextPlaylist.length) {
-        setCurrentIndex(nextPlaylist.length - 1);
       }
 
       return nextPlaylist;
     });
   };
 
-  const toolbarState = isPlaying ? 'Playing' : activeTrack ? 'Ready' : 'Idle';
+  const moveTrack = (sourceId: string, targetId: string) => {
+    if (sourceId === targetId) {
+      return;
+    }
+
+    setPlaylist((current) => {
+      const sourceIndex = current.findIndex((track) => track.id === sourceId);
+      const targetIndex = current.findIndex((track) => track.id === targetId);
+
+      if (sourceIndex < 0 || targetIndex < 0) {
+        return current;
+      }
+
+      const nextPlaylist = [...current];
+      const [movedTrack] = nextPlaylist.splice(sourceIndex, 1);
+      nextPlaylist.splice(targetIndex, 0, movedTrack);
+
+      if (currentIndex === sourceIndex) {
+        setCurrentIndex(targetIndex);
+      } else if (sourceIndex < currentIndex && targetIndex >= currentIndex) {
+        setCurrentIndex((index) => index - 1);
+      } else if (sourceIndex > currentIndex && targetIndex <= currentIndex) {
+        setCurrentIndex((index) => index + 1);
+      }
+
+      return nextPlaylist;
+    });
+  };
+
+  const openPlaylist = () => {
+    setIsPlaylistOpen(true);
+    setIsSettingsOpen(false);
+  };
+
+  const openSettings = () => {
+    setIsSettingsOpen(true);
+    setIsPlaylistOpen(false);
+    setDeleteMode(false);
+  };
 
   return (
     <main className="beatbox-shell">
@@ -318,8 +366,50 @@ export function App() {
         }}
       />
 
+      <header className="beatbox-header">
+        <div className="beatbox-header-title">
+          <span>BeatBox</span>
+          {hasTracks ? <small>{queueLabel}</small> : null}
+        </div>
+        <div className="beatbox-header-actions">
+          <IconButton
+            label="Add audio"
+            title="Add audio"
+            onClick={() => fileInputRef.current?.click()}
+            icon={<PlusIcon />}
+          />
+          <IconButton
+            label="Delete mode"
+            title={deleteMode ? 'Exit delete mode' : 'Delete tracks'}
+            onClick={() => {
+              setDeleteMode((value) => !value);
+              setIsPlaylistOpen(true);
+              setIsSettingsOpen(false);
+            }}
+            isActive={deleteMode}
+            disabled={!hasTracks}
+            icon={<TrashIcon />}
+          />
+          <IconButton
+            label="Playlist"
+            title="Open playlist"
+            onClick={openPlaylist}
+            isActive={isPlaylistOpen}
+            disabled={!hasTracks}
+            icon={<PlaylistIcon />}
+          />
+          <IconButton
+            label="Settings"
+            title="Open settings"
+            onClick={openSettings}
+            isActive={isSettingsOpen}
+            icon={<GearIcon />}
+          />
+        </div>
+      </header>
+
       <section
-        className="beatbox-toolbar"
+        className={hasTracks ? 'beatbox-stage-view is-loaded' : 'beatbox-stage-view is-empty'}
         onDragOver={(event) => {
           event.preventDefault();
         }}
@@ -328,202 +418,309 @@ export function App() {
           handleFiles(event.dataTransfer.files);
         }}
       >
-        <div className="beatbox-toolbar-copy">
-          <p className="beatbox-kicker">Pink Pixel Sidebar Visualizer</p>
-          <h1>BeatBox</h1>
-          <p className="beatbox-toolbar-summary">
-            Load files, build a quick playlist, and swap visualizers without leaving the sidebar.
-          </p>
-        </div>
-
-        <div className="beatbox-toolbar-actions">
-          <button type="button" className="beatbox-primary" onClick={() => fileInputRef.current?.click()}>
-            Load Audio
-          </button>
-          <button type="button" onClick={clearPlaylist} disabled={playlist.length === 0}>
-            Clear
-          </button>
-          <label className="beatbox-toolbar-select">
-            <span className="beatbox-section-label">Visualizer</span>
-            <select
-              value={selectedVisualizer.id}
-              onChange={(event) => setSelectedVisualizerId(event.target.value)}
-            >
-              {visualizers.map((entry) => (
-                <option key={entry.id} value={entry.id}>
-                  {entry.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <button type="button" onClick={() => setIsSettingsOpen((value) => !value)}>
-            {isSettingsOpen ? 'Close Settings' : 'Settings'}
-          </button>
-        </div>
-      </section>
-
-      {isSettingsOpen ? (
-        <section className="beatbox-settings-panel">
-          <div className="beatbox-settings-header">
-            <div>
-              <span className="beatbox-section-label">Playback Settings</span>
-              <h2>Quick preferences</h2>
-            </div>
-            <p>These stay in-memory for now while we wire persistent extension settings.</p>
-          </div>
-          <div className="beatbox-toggle-grid">
-            <label className="beatbox-toggle-card">
-              <input
-                type="checkbox"
-                checked={autoplayOnAdd}
-                onChange={(event) => setAutoplayOnAdd(event.target.checked)}
-              />
-              <div>
-                <strong>Autoplay after loading files</strong>
-                <span>Start the first added track as soon as you import audio.</span>
-              </div>
-            </label>
-            <label className="beatbox-toggle-card">
-              <input
-                type="checkbox"
-                checked={loopPlaylist}
-                onChange={(event) => setLoopPlaylist(event.target.checked)}
-              />
-              <div>
-                <strong>Loop playlist</strong>
-                <span>Wrap around when the queue reaches the final track.</span>
-              </div>
-            </label>
-            <label className="beatbox-toggle-card">
-              <input
-                type="checkbox"
-                checked={compactHero}
-                onChange={(event) => setCompactHero(event.target.checked)}
-              />
-              <div>
-                <strong>Compact intro panel</strong>
-                <span>Keep the status section lean so more of the stage fits in the sidebar.</span>
-              </div>
-            </label>
-          </div>
-        </section>
-      ) : null}
-
-      <section className={compactHero ? 'beatbox-hero beatbox-hero-compact' : 'beatbox-hero'}>
-        <div className="beatbox-hero-copy">
-          <span className="beatbox-chip">Active session</span>
-          <h2>{selectedVisualizer.name}</h2>
-          <p className="beatbox-summary">{VISUALIZER_DESCRIPTION}</p>
-        </div>
-        <div className="beatbox-status-grid">
-          <div>
-            <span>State</span>
-            <strong>{toolbarState}</strong>
-          </div>
-          <div>
-            <span>Engine</span>
-            <strong>{isAudioReady ? 'Web Audio Ready' : 'Awaiting Start'}</strong>
-          </div>
-          <div>
-            <span>Queue</span>
-            <strong>{playlistSummary}</strong>
-          </div>
-        </div>
-      </section>
-
-      <section className="beatbox-stage-shell">
-        <div className="beatbox-stage-header">
-          <div>
-            <span className="beatbox-section-label">Visualizer stage</span>
-            <h2>{selectedVisualizer.name}</h2>
-            <p>Drop files anywhere in BeatBox or use the top bar to build a playlist.</p>
-          </div>
-          <div className="beatbox-stage-meta">
-            <span className="beatbox-section-label">Mode</span>
-            <strong>{selectedVisualizer.tags.join(' · ')}</strong>
-          </div>
-        </div>
-        <div className="beatbox-stage">
-          <VisualizerCanvas
-            visualizer={selectedVisualizer}
-            analyser={analyserRef.current}
-            isPlaying={isPlaying}
-            progress={progress}
-          />
-          <div className="beatbox-stage-overlay">
-            <div>
-              <span className="beatbox-section-label">Now playing</span>
-              <strong>{activeTrack?.name ?? 'No track selected'}</strong>
-            </div>
-            <div>
-              <span className="beatbox-section-label">Progress</span>
-              <strong>{Math.round(progress * 100)}%</strong>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="beatbox-controls">
-        <button type="button" onClick={previousTrack} disabled={playlist.length === 0}>
-          Prev
-        </button>
-        <button type="button" onClick={() => void playCurrentTrack()} className="beatbox-primary">
-          Play
-        </button>
-        <button type="button" onClick={pausePlayback} disabled={!isPlaying}>
-          Pause
-        </button>
-        <button type="button" onClick={skipTrack} disabled={playlist.length === 0}>
-          Next
-        </button>
-      </section>
-
-      <section className="beatbox-playlist">
-        <div className="beatbox-playlist-header">
-          <div>
-            <span className="beatbox-section-label">Queue</span>
-            <h2>Playlist</h2>
-          </div>
-          <p>{playlistSummary}</p>
-        </div>
-
-        {playlist.length === 0 ? (
+        {!hasTracks ? (
           <div className="beatbox-empty-state">
-            <strong>No audio files yet.</strong>
-            <p>Use `Load Audio` at the top, or drag files directly onto the BeatBox sidebar.</p>
+            <button type="button" className="beatbox-empty-button beatbox-primary" onClick={() => fileInputRef.current?.click()}>
+              Load Audio
+            </button>
+            <button type="button" className="beatbox-empty-button" onClick={openSettings}>
+              Settings
+            </button>
           </div>
         ) : (
-          <ul className="beatbox-track-list">
-            {playlist.map((track, index) => (
-              <li
-                key={track.id}
-                className={index === currentIndex ? 'is-active beatbox-track' : 'beatbox-track'}
-              >
-                <button
-                  type="button"
-                  className="beatbox-track-main"
-                  onClick={() => {
-                    setCurrentIndex(index);
-                  }}
-                >
-                  <span>{track.name}</span>
-                  <small>{track.sizeLabel}</small>
-                </button>
-                <button
-                  type="button"
-                  className="beatbox-track-remove"
-                  onClick={() => removeTrack(track.id)}
-                >
-                  Remove
-                </button>
-              </li>
-            ))}
-          </ul>
+          <>
+            <div className="beatbox-stage-header">
+              <div className="beatbox-track-chip">{activeTrack?.name ?? 'No track selected'}</div>
+              <div className="beatbox-stage-header-right">
+                <span>{selectedVisualizer.name}</span>
+                <span>{Math.round(progress * 100)}%</span>
+              </div>
+            </div>
+
+            <VisualizerCanvas
+              visualizer={selectedVisualizer}
+              analyser={analyserRef.current}
+              isPlaying={isPlaying}
+              progress={progress}
+            />
+
+            <div className="beatbox-stage-footer">
+              <div className="beatbox-transport">
+                <IconButton
+                  label="Previous"
+                  title="Previous track"
+                  onClick={previousTrack}
+                  disabled={!hasTracks}
+                  icon={<PrevIcon />}
+                />
+                <IconButton
+                  label={isPlaying ? 'Pause' : 'Play'}
+                  title={isPlaying ? 'Pause' : 'Play'}
+                  onClick={togglePlayback}
+                  disabled={!hasTracks}
+                  icon={isPlaying ? <PauseIcon /> : <PlayIcon />}
+                  isPrimary
+                />
+                <IconButton
+                  label="Next"
+                  title="Next track"
+                  onClick={skipTrack}
+                  disabled={!hasTracks}
+                  icon={<NextIcon />}
+                />
+              </div>
+              <div className="beatbox-progress-track">
+                <span style={{ width: `${Math.max(2, progress * 100)}%` }} />
+              </div>
+            </div>
+          </>
         )}
+
+        {isPlaylistOpen && hasTracks ? (
+          <div className="beatbox-modal-scrim" onClick={() => setIsPlaylistOpen(false)}>
+            <section className="beatbox-modal" onClick={(event) => event.stopPropagation()}>
+              <div className="beatbox-modal-header">
+                <div>
+                  <span className="beatbox-modal-title">Playlist</span>
+                  <small>{deleteMode ? 'Click a track to remove it' : 'Drag tracks to reorder'}</small>
+                </div>
+                <button type="button" className="beatbox-close" onClick={() => setIsPlaylistOpen(false)}>
+                  <CloseIcon />
+                </button>
+              </div>
+              <ul className="beatbox-modal-list">
+                {playlist.map((track, index) => (
+                  <li
+                    key={track.id}
+                    className={index === currentIndex ? 'beatbox-modal-item is-active' : 'beatbox-modal-item'}
+                    draggable={!deleteMode}
+                    onDragStart={() => {
+                      dragTrackIdRef.current = track.id;
+                    }}
+                    onDragOver={(event) => {
+                      if (!deleteMode) {
+                        event.preventDefault();
+                      }
+                    }}
+                    onDrop={() => {
+                      const sourceId = dragTrackIdRef.current;
+                      if (!deleteMode && sourceId) {
+                        moveTrack(sourceId, track.id);
+                      }
+                      dragTrackIdRef.current = null;
+                    }}
+                  >
+                    <button
+                      type="button"
+                      className={deleteMode ? 'beatbox-modal-item-button is-delete' : 'beatbox-modal-item-button'}
+                      onClick={() => {
+                        if (deleteMode) {
+                          removeTrack(track.id);
+                          return;
+                        }
+
+                        setCurrentIndex(index);
+                        setIsPlaylistOpen(false);
+                      }}
+                    >
+                      <span>{track.name}</span>
+                      <small>{track.sizeLabel}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          </div>
+        ) : null}
+
+        {isSettingsOpen ? (
+          <div className="beatbox-modal-scrim" onClick={() => setIsSettingsOpen(false)}>
+            <section className="beatbox-modal beatbox-settings-modal" onClick={(event) => event.stopPropagation()}>
+              <div className="beatbox-modal-header">
+                <div>
+                  <span className="beatbox-modal-title">Settings</span>
+                  <small>Visualizer and playback options</small>
+                </div>
+                <button type="button" className="beatbox-close" onClick={() => setIsSettingsOpen(false)}>
+                  <CloseIcon />
+                </button>
+              </div>
+
+              <label className="beatbox-field">
+                <span>Visualizer</span>
+                <select
+                  value={selectedVisualizer.id}
+                  onChange={(event) => setSelectedVisualizerId(event.target.value)}
+                >
+                  {visualizers.map((entry) => (
+                    <option key={entry.id} value={entry.id}>
+                      {entry.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="beatbox-toggle">
+                <input
+                  type="checkbox"
+                  checked={autoplayOnAdd}
+                  onChange={(event) => setAutoplayOnAdd(event.target.checked)}
+                />
+                <span>Autoplay on first load</span>
+              </label>
+
+              <label className="beatbox-toggle">
+                <input
+                  type="checkbox"
+                  checked={loopPlaylist}
+                  onChange={(event) => setLoopPlaylist(event.target.checked)}
+                />
+                <span>Loop playlist</span>
+              </label>
+
+              <div className="beatbox-meta-grid">
+                <div>
+                  <span>Engine</span>
+                  <strong>{isAudioReady ? 'Ready' : 'Idle'}</strong>
+                </div>
+                <div>
+                  <span>Mode</span>
+                  <strong>{selectedVisualizer.tags.join(' · ')}</strong>
+                </div>
+              </div>
+            </section>
+          </div>
+        ) : null}
       </section>
 
       {errorMessage ? <p className="beatbox-error">{errorMessage}</p> : null}
     </main>
+  );
+}
+
+function IconButton({
+  icon,
+  label,
+  onClick,
+  title,
+  disabled = false,
+  isActive = false,
+  isPrimary = false
+}: {
+  icon: ReactNode;
+  label: string;
+  onClick: () => void;
+  title: string;
+  disabled?: boolean;
+  isActive?: boolean;
+  isPrimary?: boolean;
+}) {
+  const className = [
+    'beatbox-icon-button',
+    isActive ? 'is-active' : '',
+    isPrimary ? 'is-primary' : ''
+  ]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <button type="button" className={className} aria-label={label} title={title} onClick={onClick} disabled={disabled}>
+      {icon}
+    </button>
+  );
+}
+
+function SvgIcon({ children }: { children: React.ReactNode }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <SvgIcon>
+      <path d="M12 5v14" />
+      <path d="M5 12h14" />
+    </SvgIcon>
+  );
+}
+
+function TrashIcon() {
+  return (
+    <SvgIcon>
+      <path d="M3 6h18" />
+      <path d="M8 6V4h8v2" />
+      <path d="M19 6l-1 14H6L5 6" />
+      <path d="M10 10v6" />
+      <path d="M14 10v6" />
+    </SvgIcon>
+  );
+}
+
+function PlaylistIcon() {
+  return (
+    <SvgIcon>
+      <path d="M5 7h10" />
+      <path d="M5 12h10" />
+      <path d="M5 17h10" />
+      <path d="M18 7v10" />
+      <path d="M18 17a2 2 0 1 0 0 4a2 2 0 0 0 0-4Z" />
+    </SvgIcon>
+  );
+}
+
+function GearIcon() {
+  return (
+    <SvgIcon>
+      <path d="M12 3l1.5 2.5l3-.2l.8 2.9l2.7 1.3l-1 2.8l1 2.8l-2.7 1.3l-.8 2.9l-3-.2L12 21l-1.5-2.5l-3 .2l-.8-2.9L4 14.5l1-2.8l-1-2.8l2.7-1.3l.8-2.9l3 .2L12 3Z" />
+      <circle cx="12" cy="12" r="3.2" />
+    </SvgIcon>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <SvgIcon>
+      <path d="M9 7v10l8-5l-8-5Z" />
+    </SvgIcon>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <SvgIcon>
+      <path d="M9 7v10" />
+      <path d="M15 7v10" />
+    </SvgIcon>
+  );
+}
+
+function PrevIcon() {
+  return (
+    <SvgIcon>
+      <path d="M16 7l-7 5l7 5V7Z" />
+      <path d="M8 7v10" />
+    </SvgIcon>
+  );
+}
+
+function NextIcon() {
+  return (
+    <SvgIcon>
+      <path d="M8 7l7 5l-7 5V7Z" />
+      <path d="M16 7v10" />
+    </SvgIcon>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <SvgIcon>
+      <path d="M6 6l12 12" />
+      <path d="M18 6l-12 12" />
+    </SvgIcon>
   );
 }
 

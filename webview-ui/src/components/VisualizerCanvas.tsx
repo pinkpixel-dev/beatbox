@@ -14,11 +14,13 @@ export function VisualizerCanvas({
   isPlaying,
   progress
 }: VisualizerCanvasProps) {
+  const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    const shell = shellRef.current;
     const canvas = canvasRef.current;
-    if (!canvas) {
+    if (!shell || !canvas) {
       return;
     }
 
@@ -34,7 +36,7 @@ export function VisualizerCanvas({
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
-      const { width, height } = canvas.getBoundingClientRect();
+      const { width, height } = shell.getBoundingClientRect();
       instance.resize(width, height, dpr);
     };
 
@@ -47,7 +49,7 @@ export function VisualizerCanvas({
         timeData.fill(128);
       }
 
-      const { width, height } = canvas.getBoundingClientRect();
+      const { width, height } = shell.getBoundingClientRect();
       instance.render({
         ctx,
         canvas,
@@ -66,7 +68,7 @@ export function VisualizerCanvas({
 
     resize();
     const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(canvas);
+    resizeObserver.observe(shell);
     rafId = window.requestAnimationFrame(render);
 
     return () => {
@@ -76,5 +78,9 @@ export function VisualizerCanvas({
     };
   }, [analyser, isPlaying, progress, visualizer]);
 
-  return <canvas ref={canvasRef} className="beatbox-canvas" />;
+  return (
+    <div ref={shellRef} className="beatbox-canvas-shell">
+      <canvas ref={canvasRef} className="beatbox-canvas" />
+    </div>
+  );
 }

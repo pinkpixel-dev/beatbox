@@ -9,6 +9,7 @@
 - [x] Explorer sidebar view added so BeatBox appears as a visible section after install.
 - [x] Stable VS Code engine compatibility adjusted so the view contributions can actually load in common dev-host builds.
 - [x] Top-of-sidebar controls added for loading audio, clearing the queue, opening settings, and selecting the active visualizer.
+- [x] UI simplified into a visualizer-first shell with blank-state actions, modal playlist/settings panels, and icon-based header controls.
 - [ ] Remaining visualizers still need audit and batching.
 
 ## Summary

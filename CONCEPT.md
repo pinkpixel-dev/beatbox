@@ -10,6 +10,7 @@
 - BeatBox is now contributed both as its own activity bar destination and as an Explorer sidebar section for quick discovery.
 - The manifest now targets stable VS Code versions so those contributions can appear during ordinary local testing.
 - The sidebar shell now includes top-level controls for loading files, choosing the visualizer, clearing the queue, and opening playback settings.
+- The UI direction is now explicitly visualizer-first: sparse empty state, icon-led controls, modal management panels, and as much stage space as possible.
 - The concept remains the same, but implementation has moved from idea-only to an initial runnable foundation.
 
 ## **Vision**

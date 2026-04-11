@@ -8,8 +8,11 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 
 - VS Code activity bar container plus an Explorer sidebar section for BeatBox
 - React + Vite + Tailwind v4 webview app bundled into the extension
-- Top toolbar with file loading, visualizer switching, queue actions, and a settings panel
+- Minimal header-action UI with icon controls for add, delete mode, playlist, and settings
+- Blank-state launcher when no audio is loaded, and a visualizer-first fullscreen stage when tracks exist
+- Playlist and settings shown as overlay panels instead of permanent sidebar blocks
 - Local audio queue with drag-and-drop and file-picker ingestion
+- Drag-and-drop playlist reordering inside the playlist overlay
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
 - Visualizer contract plus the first migrated module: `Pixel Party`
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
@@ -52,8 +55,8 @@ To run the extension in VS Code:
 5. In the Extension Development Host, find BeatBox either:
    - in the Activity Bar as its own BeatBox icon, or
    - in the Explorer sidebar as a `BeatBox` section
-6. Use the top toolbar to load audio, choose a visualizer, clear the queue, or open settings.
-7. Test playback and playlist controls in the main stage and queue.
+6. Use the header icons to add tracks, open the playlist, or open settings.
+7. Test playback, playlist reordering, and visualizer scaling in the main stage.
 
 ## VS Code Debugging
 
@@ -72,12 +75,12 @@ Use this quick first-run checklist after pressing `F5`:
 2. Confirm `BeatBox` appears in the Explorer sidebar as its own section.
 3. Confirm the BeatBox activity bar icon also appears in the left rail.
 4. Open either BeatBox view and verify the branded UI loads instead of the fallback build warning.
-5. Use `Load Audio` and confirm imported files appear in the playlist.
-6. Open `Settings` and verify autoplay, looping, and compact layout toggles respond.
-7. Change the visualizer from the top toolbar and confirm the selector updates the stage.
-8. Press `Play` and confirm the audio starts after user interaction.
-9. Confirm the Pixel Party canvas animates and the progress indicator moves.
-10. Press `Prev`, `Pause`, and `Next` to verify transport controls respond without errors.
+5. Confirm the empty state stays minimal and only shows `Load Audio` and `Settings`.
+6. Use `Load Audio` and confirm imported files move BeatBox into the fullscreen visualizer layout.
+7. Open the playlist overlay and verify drag-and-drop reorders tracks.
+8. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
+9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
+10. Resize the sidebar and confirm the visualizer scales with the space instead of visibly stretching.
 
 ## Design Direction
 

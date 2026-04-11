@@ -60,6 +60,7 @@ const spritePatterns: Record<string, SpritePattern> = {
 
 class PixelCharacter {
   public baseY: number;
+  public scale: number;
   private bouncePhase = Math.random() * Math.PI * 2;
   private readonly bounceSpeed = 0.1 + Math.random() * 0.05;
   private squishFactor = 1;
@@ -69,9 +70,10 @@ class PixelCharacter {
     y: number,
     private readonly pattern: SpritePattern,
     private readonly colorMap: ColorMap,
-    private readonly scale: number
+    scale: number
   ) {
     this.baseY = y;
+    this.scale = scale;
   }
 
   public draw(ctx: CanvasRenderingContext2D, audioLevel: number, bassLevel: number): void {
@@ -198,6 +200,7 @@ class PixelStar {
 }
 
 class PixelPartyVisualizer implements VisualizerInstance {
+  private static readonly BASE_SPRITE_SCALE = 10;
   private width = 0;
   private height = 0;
   private dpr = 1;
@@ -219,9 +222,18 @@ class PixelPartyVisualizer implements VisualizerInstance {
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
 
+    const spriteScale = Math.max(
+      6,
+      Math.min(
+        PixelPartyVisualizer.BASE_SPRITE_SCALE,
+        Math.floor(Math.min(this.width || 320, this.height || 320) / 34)
+      )
+    );
+
     for (const [index, character] of this.characters.entries()) {
+      character.scale = spriteScale;
       character.x = (this.width / 7) * (index + 1);
-      character.baseY = this.height * 0.55;
+      character.baseY = this.height * 0.56;
     }
   }
 
@@ -253,7 +265,7 @@ class PixelPartyVisualizer implements VisualizerInstance {
     }
 
     drawPixelScene(ctx, this.width, this.height, pulse);
-    drawPixelClouds(ctx, this.width, avgFrequency, frame.time);
+    drawPixelClouds(ctx, this.width, this.height, avgFrequency, frame.time);
 
     for (const character of this.characters) {
       character.draw(ctx, avgFrequency, bassLevel);
@@ -299,13 +311,20 @@ class PixelPartyVisualizer implements VisualizerInstance {
 
     for (let index = 0; index < 6; index += 1) {
       const isType1 = index % 2 === 0;
+      const scale = Math.max(
+        6,
+        Math.min(
+          PixelPartyVisualizer.BASE_SPRITE_SCALE,
+          Math.floor(Math.min(this.width || 320, this.height || 320) / 34)
+        )
+      );
       this.characters.push(
         new PixelCharacter(
           0,
           0,
           isType1 ? spritePatterns.character1 : spritePatterns.character2,
           isType1 ? char1Colors : char2Colors,
-          8 + Math.random() * 4
+          scale
         )
       );
     }
@@ -346,19 +365,22 @@ function drawPixelScene(
 function drawPixelClouds(
   ctx: CanvasRenderingContext2D,
   width: number,
+  height: number,
   audioLevel: number,
   time: number
 ): void {
   const drift = time * 0.02;
+  const unit = Math.max(8, Math.min(width, height) / 18);
 
   for (let index = 0; index < 5; index += 1) {
-    const x = ((drift * 20 + index * 200) % (width + 100)) - 50;
-    const y = 48 + index * 38 + Math.sin(drift * 2 + index) * 10 * audioLevel;
+    const cloudWidth = unit * 2.4;
+    const x = ((drift * 20 + index * unit * 8) % (width + cloudWidth)) - cloudWidth;
+    const y = unit + index * unit * 0.9 + Math.sin(drift * 2 + index) * unit * 0.18 * audioLevel;
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.fillRect(x, y, 60, 12);
-    ctx.fillRect(x + 12, y - 12, 36, 12);
-    ctx.fillRect(x + 24, y - 24, 12, 12);
+    ctx.fillRect(x, y, unit * 2.1, unit * 0.42);
+    ctx.fillRect(x + unit * 0.42, y - unit * 0.42, unit * 1.3, unit * 0.42);
+    ctx.fillRect(x + unit * 0.92, y - unit * 0.84, unit * 0.42, unit * 0.42);
   }
 }
 
