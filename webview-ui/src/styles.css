@@ -22,6 +22,7 @@ body,
 body {
   margin: 0;
   min-height: 100vh;
+  overflow: hidden;
   background:
     radial-gradient(circle at top left, rgba(236, 72, 153, 0.18), transparent 34%),
     linear-gradient(180deg, #08050f 0%, #04020a 100%);
@@ -46,6 +47,8 @@ select {
   grid-template-rows: auto minmax(0, 1fr) auto;
   gap: 0;
   min-height: 100vh;
+  min-width: 0;
+  overflow: hidden;
 }
 
 .beatbox-hidden-input {
@@ -61,18 +64,24 @@ select {
   padding: 0 0.25rem 0 0;
   border-bottom: 1px solid rgba(236, 72, 153, 0.24);
   background: rgba(8, 5, 15, 0.92);
+  min-width: 0;
 }
 
 .beatbox-header-title {
   display: flex;
   align-items: center;
   gap: 0.55rem;
+  flex: 1 1 auto;
+  min-width: 0;
   padding-left: 0.6rem;
   text-transform: uppercase;
   letter-spacing: 0.14em;
   font-size: 0.95rem;
   font-weight: 700;
   color: #ff84c6;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .beatbox-header-title small {
@@ -85,6 +94,7 @@ select {
   display: flex;
   align-items: center;
   gap: 0.2rem;
+  flex: 0 0 auto;
 }
 
 .beatbox-icon-button {
@@ -129,6 +139,7 @@ select {
 .beatbox-stage-view {
   position: relative;
   min-height: 0;
+  min-width: 0;
   overflow: hidden;
   background: #09060f;
 }
@@ -140,13 +151,21 @@ select {
 
 .beatbox-stage-view.is-loaded {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
 }
 
 .beatbox-empty-state {
   display: grid;
   gap: 0.75rem;
   place-items: center;
+  width: min(18rem, calc(100% - 2rem));
+  aspect-ratio: 1 / 1;
+  padding: 1rem;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 26px;
+  background: rgba(10, 7, 16, 0.55);
+  backdrop-filter: blur(10px);
 }
 
 .beatbox-empty-button {
@@ -164,8 +183,7 @@ select {
   border-color: transparent;
 }
 
-.beatbox-stage-header,
-.beatbox-stage-footer {
+.beatbox-stage-header {
   position: relative;
   z-index: 2;
   display: flex;
@@ -174,9 +192,12 @@ select {
   gap: 0.75rem;
   padding: 0.55rem 0.65rem;
   background: linear-gradient(180deg, rgba(8, 5, 15, 0.92), rgba(8, 5, 15, 0.72));
+  min-width: 0;
 }
 
 .beatbox-track-chip {
+  min-width: 0;
+  flex: 1 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -195,11 +216,22 @@ select {
   color: var(--beatbox-muted);
 }
 
+.beatbox-canvas-frame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 .beatbox-canvas-shell {
   position: relative;
+  flex: 0 0 auto;
   min-height: 0;
-  inline-size: 100%;
-  block-size: 100%;
+  min-width: 0;
   background: #110b18;
 }
 
@@ -209,15 +241,43 @@ select {
   block-size: 100%;
 }
 
-.beatbox-stage-footer {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.55rem;
+.beatbox-stage-overlay-controls {
+  position: absolute;
+  inset: auto auto 0.8rem 0.8rem;
+  z-index: 3;
+  display: grid;
+  gap: 0.45rem;
+  width: min(15rem, calc(100% - 1.6rem));
+  padding: 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  background: rgba(7, 5, 13, 0.74);
+  backdrop-filter: blur(10px);
+}
+
+.beatbox-start-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  pointer-events: none;
+}
+
+.beatbox-start-button {
+  min-width: 10rem;
+  min-height: 2.9rem;
+  padding: 0.75rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  pointer-events: auto;
 }
 
 .beatbox-transport {
   display: flex;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 0.45rem;
 }
 
@@ -250,7 +310,7 @@ select {
   display: grid;
   gap: 0.8rem;
   margin-top: 0.15rem;
-  max-height: calc(100vh - 6rem);
+  max-height: calc(100% - 0.3rem);
   padding: 0.85rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 22px;
@@ -389,4 +449,34 @@ select {
   padding: 0.5rem 0.75rem 0.7rem;
   color: #fecdd3;
   font-size: 0.82rem;
+}
+
+@media (max-width: 560px) {
+  .beatbox-header {
+    gap: 0.35rem;
+  }
+
+  .beatbox-header-title {
+    font-size: 0.82rem;
+    letter-spacing: 0.11em;
+  }
+
+  .beatbox-header-title small {
+    font-size: 0.62rem;
+  }
+
+  .beatbox-icon-button {
+    inline-size: 1.85rem;
+    block-size: 1.85rem;
+  }
+
+  .beatbox-icon-button svg {
+    inline-size: 0.95rem;
+    block-size: 0.95rem;
+  }
+
+  .beatbox-stage-header-right {
+    font-size: 0.62rem;
+    gap: 0.45rem;
+  }
 }

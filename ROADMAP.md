@@ -15,7 +15,9 @@
 - [ ] Persist the selected visualizer and queue metadata between sessions
 - [ ] Move the current in-memory settings toggles into real extension-backed preferences
 - [ ] Refine the visualizer-first shell until the empty state, overlays, and header icons feel final
-- [ ] Tighten remaining playback edge cases around invalid media and queue mutations
+- [ ] Tighten remaining playback edge cases around invalid media, queue mutations, and per-visualizer resize behavior
+- [ ] Finish responsive behavior so narrow sidebars preserve visibility without clipping or hidden controls
+- [ ] Verify first-load playback behavior across more webviews/VS Code builds and add fallback UX only if it is still needed
 
 ## Phase 2
 

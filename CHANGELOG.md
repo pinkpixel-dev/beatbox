@@ -11,3 +11,12 @@
 - Lowered the VS Code engine requirement so stable builds can load the extension and contribute the BeatBox sidebar views during testing.
 - Reworked the BeatBox webview into a more usable sidebar app with a top control bar, settings panel, queue actions, and improved playlist behavior.
 - Simplified the UI into a visualizer-first layout with icon-only header actions, overlay playlist/settings panels, and more natural stage scaling during sidebar resize.
+- Moved transport controls into a small stage overlay and changed Pixel Party to render from a fixed scene ratio so sidebar resize scales the visualizer more naturally.
+
+## 2026-04-11
+
+- Tightened the sidebar layout so narrow widths do not push the stage off-screen as easily.
+- Changed the empty state into a compact square launcher panel.
+- Added a `Start Playing` stage overlay to make first-run playback more reliable when autoplay does not immediately engage.
+- Changed the canvas fit logic to constrain the visualizer to an aspect-ratio box inside the stage so shrinking vertically keeps the scene visible.
+- Updated the first-load playback path to try playing the imported track directly from the file-selection flow.

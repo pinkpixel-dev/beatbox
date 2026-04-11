@@ -10,6 +10,9 @@
 - [x] Stable VS Code engine compatibility adjusted so the view contributions can actually load in common dev-host builds.
 - [x] Top-of-sidebar controls added for loading audio, clearing the queue, opening settings, and selecting the active visualizer.
 - [x] UI simplified into a visualizer-first shell with blank-state actions, modal playlist/settings panels, and icon-based header controls.
+- [x] Transport controls moved into a stage overlay and Pixel Party shifted to fixed-scene scaling to improve resize behavior.
+- [x] Added a first-play `Start Playing` overlay and tightened narrow-sidebar layout constraints.
+- [x] Canvas fit updated to preserve visibility on vertical resize, and first-load playback now attempts to start directly from import.
 - [ ] Remaining visualizers still need audit and batching.
 
 ## Summary

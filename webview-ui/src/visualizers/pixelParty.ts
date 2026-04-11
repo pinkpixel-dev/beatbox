@@ -200,6 +200,8 @@ class PixelStar {
 }
 
 class PixelPartyVisualizer implements VisualizerInstance {
+  private static readonly SCENE_WIDTH = 1600;
+  private static readonly SCENE_HEIGHT = 900;
   private static readonly BASE_SPRITE_SCALE = 10;
   private width = 0;
   private height = 0;
@@ -222,31 +224,35 @@ class PixelPartyVisualizer implements VisualizerInstance {
     this.canvas.style.width = `${width}px`;
     this.canvas.style.height = `${height}px`;
 
-    const spriteScale = Math.max(
-      6,
-      Math.min(
-        PixelPartyVisualizer.BASE_SPRITE_SCALE,
-        Math.floor(Math.min(this.width || 320, this.height || 320) / 34)
-      )
-    );
-
     for (const [index, character] of this.characters.entries()) {
-      character.scale = spriteScale;
-      character.x = (this.width / 7) * (index + 1);
-      character.baseY = this.height * 0.56;
+      character.scale = PixelPartyVisualizer.BASE_SPRITE_SCALE;
+      character.x = (PixelPartyVisualizer.SCENE_WIDTH / 7) * (index + 1);
+      character.baseY = PixelPartyVisualizer.SCENE_HEIGHT * 0.56;
     }
   }
 
   public render(frame: VisualizerFrame): void {
     const { ctx, frequencyData, timeData } = frame;
     this.frameCount += 1;
-    ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-    ctx.clearRect(0, 0, this.width, this.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
     ctx.imageSmoothingEnabled = false;
 
     const avgFrequency = average(frequencyData) / 255;
     const bassLevel = average(frequencyData.subarray(0, 12)) / 255;
     const pulse = average(timeData) / 255;
+    const scale = Math.min(
+      this.width / PixelPartyVisualizer.SCENE_WIDTH,
+      this.height / PixelPartyVisualizer.SCENE_HEIGHT
+    );
+    const scaledSceneWidth = PixelPartyVisualizer.SCENE_WIDTH * scale;
+    const scaledSceneHeight = PixelPartyVisualizer.SCENE_HEIGHT * scale;
+    const offsetX = (this.width - scaledSceneWidth) / 2;
+    const offsetY = (this.height - scaledSceneHeight) / 2;
+
+    ctx.save();
+    ctx.setTransform(this.dpr, 0, 0, this.dpr, offsetX * this.dpr, offsetY * this.dpr);
+    ctx.scale(scale, scale);
 
     if (frame.isPlaying && bassLevel > 0.58 && this.frameCount % 5 === 0) {
       const randomChar = this.characters[Math.floor(Math.random() * this.characters.length)];
@@ -261,11 +267,22 @@ class PixelPartyVisualizer implements VisualizerInstance {
     }
 
     if (frame.isPlaying && bassLevel > 0.72 && Math.random() > 0.82) {
-      this.stars.push(new PixelStar(Math.random() * this.width, this.height * 0.6));
+      this.stars.push(
+        new PixelStar(
+          Math.random() * PixelPartyVisualizer.SCENE_WIDTH,
+          PixelPartyVisualizer.SCENE_HEIGHT * 0.62
+        )
+      );
     }
 
-    drawPixelScene(ctx, this.width, this.height, pulse);
-    drawPixelClouds(ctx, this.width, this.height, avgFrequency, frame.time);
+    drawPixelScene(ctx, PixelPartyVisualizer.SCENE_WIDTH, PixelPartyVisualizer.SCENE_HEIGHT, pulse);
+    drawPixelClouds(
+      ctx,
+      PixelPartyVisualizer.SCENE_WIDTH,
+      PixelPartyVisualizer.SCENE_HEIGHT,
+      avgFrequency,
+      frame.time
+    );
 
     for (const character of this.characters) {
       character.draw(ctx, avgFrequency, bassLevel);
@@ -289,7 +306,13 @@ class PixelPartyVisualizer implements VisualizerInstance {
       star.draw(ctx);
     }
 
-    drawRetroSpectrum(ctx, this.width, this.height, frequencyData);
+    drawRetroSpectrum(
+      ctx,
+      PixelPartyVisualizer.SCENE_WIDTH,
+      PixelPartyVisualizer.SCENE_HEIGHT,
+      frequencyData
+    );
+    ctx.restore();
   }
 
   public dispose(): void {
@@ -311,20 +334,13 @@ class PixelPartyVisualizer implements VisualizerInstance {
 
     for (let index = 0; index < 6; index += 1) {
       const isType1 = index % 2 === 0;
-      const scale = Math.max(
-        6,
-        Math.min(
-          PixelPartyVisualizer.BASE_SPRITE_SCALE,
-          Math.floor(Math.min(this.width || 320, this.height || 320) / 34)
-        )
-      );
       this.characters.push(
         new PixelCharacter(
           0,
           0,
           isType1 ? spritePatterns.character1 : spritePatterns.character2,
           isType1 ? char1Colors : char2Colors,
-          scale
+          PixelPartyVisualizer.BASE_SPRITE_SCALE
         )
       );
     }
@@ -435,5 +451,6 @@ export const pixelPartyVisualizer: VisualizerModule = {
   id: 'pixel-party',
   name: 'Pixel Party',
   tags: ['retro', 'sprite', 'canvas-2d'],
+  preferredAspectRatio: 16 / 9,
   create: (canvas) => new PixelPartyVisualizer(canvas)
 };

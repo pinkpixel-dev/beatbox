@@ -11,6 +11,9 @@
 - The manifest now targets stable VS Code versions so those contributions can appear during ordinary local testing.
 - The sidebar shell now includes top-level controls for loading files, choosing the visualizer, clearing the queue, and opening playback settings.
 - The UI direction is now explicitly visualizer-first: sparse empty state, icon-led controls, modal management panels, and as much stage space as possible.
+- Current UI refinement work is focused on proportional visualizer scaling and overlay controls so the sidebar can get narrower without breaking the composition.
+- First-run playback ergonomics are now part of the UI work too, including an explicit start button when the browser/webview requires user activation.
+- The current implementation also constrains the canvas to an aspect-ratio fit box so vertical resizing should reduce the scene cleanly instead of pushing it out of view.
 - The concept remains the same, but implementation has moved from idea-only to an initial runnable foundation.
 
 ## **Vision**

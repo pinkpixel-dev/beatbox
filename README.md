@@ -9,10 +9,14 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - VS Code activity bar container plus an Explorer sidebar section for BeatBox
 - React + Vite + Tailwind v4 webview app bundled into the extension
 - Minimal header-action UI with icon controls for add, delete mode, playlist, and settings
-- Blank-state launcher when no audio is loaded, and a visualizer-first fullscreen stage when tracks exist
+- Compact square blank-state launcher when no audio is loaded, and a visualizer-first stage when tracks exist
 - Playlist and settings shown as overlay panels instead of permanent sidebar blocks
 - Local audio queue with drag-and-drop and file-picker ingestion
 - Drag-and-drop playlist reordering inside the playlist overlay
+- Tiny transport overlay anchored over the stage instead of consuming layout space below it
+- Visualizer rendering based on a fixed scene ratio so resize scales the composition instead of distorting it
+- Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
+- First loaded track is now wired directly into playback on import instead of relying only on follow-up state transitions
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
 - Visualizer contract plus the first migrated module: `Pixel Party`
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
@@ -80,7 +84,8 @@ Use this quick first-run checklist after pressing `F5`:
 7. Open the playlist overlay and verify drag-and-drop reorders tracks.
 8. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
 9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
-10. Resize the sidebar and confirm the visualizer scales with the space instead of visibly stretching.
+10. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+11. Confirm the first imported track can begin playback immediately without needing a second import cycle.
 
 ## Design Direction
 

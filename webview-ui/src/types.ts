@@ -23,6 +23,7 @@ export interface VisualizerModule {
   id: string;
   name: string;
   tags: string[];
+  preferredAspectRatio?: number;
   create: (canvas: HTMLCanvasElement) => VisualizerInstance;
 }
 

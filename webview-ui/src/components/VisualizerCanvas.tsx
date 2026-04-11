@@ -14,13 +14,15 @@ export function VisualizerCanvas({
   isPlaying,
   progress
 }: VisualizerCanvasProps) {
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   useEffect(() => {
+    const frame = frameRef.current;
     const shell = shellRef.current;
     const canvas = canvasRef.current;
-    if (!shell || !canvas) {
+    if (!frame || !shell || !canvas) {
       return;
     }
 
@@ -36,7 +38,23 @@ export function VisualizerCanvas({
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
-      const { width, height } = shell.getBoundingClientRect();
+      const aspectRatio = visualizer.preferredAspectRatio ?? 16 / 9;
+      const frameRect = frame.getBoundingClientRect();
+
+      if (frameRect.width <= 0 || frameRect.height <= 0) {
+        return;
+      }
+
+      let width = frameRect.width;
+      let height = width / aspectRatio;
+
+      if (height > frameRect.height) {
+        height = frameRect.height;
+        width = height * aspectRatio;
+      }
+
+      shell.style.width = `${width}px`;
+      shell.style.height = `${height}px`;
       instance.resize(width, height, dpr);
     };
 
@@ -68,7 +86,7 @@ export function VisualizerCanvas({
 
     resize();
     const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(shell);
+    resizeObserver.observe(frame);
     rafId = window.requestAnimationFrame(render);
 
     return () => {
@@ -79,8 +97,10 @@ export function VisualizerCanvas({
   }, [analyser, isPlaying, progress, visualizer]);
 
   return (
-    <div ref={shellRef} className="beatbox-canvas-shell">
-      <canvas ref={canvasRef} className="beatbox-canvas" />
+    <div ref={frameRef} className="beatbox-canvas-frame">
+      <div ref={shellRef} className="beatbox-canvas-shell">
+        <canvas ref={canvasRef} className="beatbox-canvas" />
+      </div>
     </div>
   );
 }

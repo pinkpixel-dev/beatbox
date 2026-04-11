@@ -29,6 +29,7 @@ export function App() {
   const selectedVisualizer =
     visualizers.find((entry) => entry.id === selectedVisualizerId) ?? visualizers[0];
   const hasTracks = playlist.length > 0;
+  const showStartOverlay = hasTracks && !isAudioReady && !isPlaying;
   const queueLabel = useMemo(
     () => `${playlist.length} track${playlist.length === 1 ? '' : 's'}`,
     [playlist.length]
@@ -168,6 +169,24 @@ export function App() {
     return audio;
   };
 
+  const playSpecificTrack = async (track: PlaylistTrack) => {
+    const audio = audioRef.current;
+    if (!audio) {
+      throw new Error('BeatBox audio element is unavailable.');
+    }
+
+    if (audio.src !== track.objectUrl) {
+      audio.src = track.objectUrl;
+      audio.load();
+    }
+
+    setProgress(0);
+    setErrorMessage(null);
+
+    const playableAudio = await ensureAudioGraph();
+    await playableAudio.play();
+  };
+
   const playCurrentTrack = async () => {
     if (!activeTrack) {
       setErrorMessage('Load audio to start BeatBox.');
@@ -175,9 +194,7 @@ export function App() {
     }
 
     try {
-      setErrorMessage(null);
-      const audio = await ensureAudioGraph();
-      await audio.play();
+      await playSpecificTrack(activeTrack);
     } catch (error) {
       setErrorMessage(
         error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
@@ -254,6 +271,11 @@ export function App() {
 
     if (!hadExistingPlaylist && autoplayOnAdd) {
       setIsPlaying(true);
+      void playSpecificTrack(nextTracks[0]).catch((error) => {
+        setErrorMessage(
+          error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
+        );
+      });
     }
 
     setErrorMessage(null);
@@ -444,7 +466,15 @@ export function App() {
               progress={progress}
             />
 
-            <div className="beatbox-stage-footer">
+            {showStartOverlay ? (
+              <div className="beatbox-start-overlay">
+                <button type="button" className="beatbox-start-button beatbox-primary" onClick={() => void playCurrentTrack()}>
+                  Start Playing
+                </button>
+              </div>
+            ) : null}
+
+            <div className="beatbox-stage-overlay-controls">
               <div className="beatbox-transport">
                 <IconButton
                   label="Previous"
