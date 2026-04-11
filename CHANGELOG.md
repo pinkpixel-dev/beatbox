@@ -20,3 +20,8 @@
 - Added a `Start Playing` stage overlay to make first-run playback more reliable when autoplay does not immediately engage.
 - Changed the canvas fit logic to constrain the visualizer to an aspect-ratio box inside the stage so shrinking vertically keeps the scene visible.
 - Updated the first-load playback path to try playing the imported track directly from the file-selection flow.
+- Shrunk the stage transport overlay, added collapse/expand support, and added inline volume control.
+- Added explicit pending-start handling so the start overlay can appear when the first playback attempt still needs another gesture.
+- Ported `Metallic Candy` into the visualizer registry and made it the default renderer for fresh installs.
+- Softened `Metallic Candy` bar highlights and peak behavior to reduce the flashing/strobe feel.
+- Added a cleaned-up `npm run package` flow that builds the extension and writes a `.vsix` into `dist/`.

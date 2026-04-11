@@ -13,6 +13,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - `src/BeatBoxViewProvider.ts` resolves the webview, scopes local resource roots, emits CSP-safe HTML, and serves the built Vite assets.
 - `.vscode/launch.json` and `.vscode/tasks.json` provide `F5` debugging support for launching the Extension Development Host.
 - The extension manifest targets a stable VS Code engine range so the contributed views can appear in regular development-host testing.
+- `.vscodeignore` now trims packaging contents so `npm run package` can reliably produce a smaller `.vsix`.
 
 ### Webview App
 
@@ -22,15 +23,17 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - When no tracks are loaded, the view stays intentionally sparse with a compact square launcher for load/settings actions.
 - When tracks exist, the visualizer stage becomes the dominant surface and playlist/settings move into overlays.
 - Playback controls now sit as a compact overlay inside the stage instead of reserving a dedicated footer band.
+- The transport overlay is now collapsible and includes inline volume.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
-- The first-load playback path now attempts to play the imported track directly from the import gesture.
+- The first-load playback path now attempts to play the imported track directly from the import gesture and falls back to an explicit start state when needed.
 - The playback layer handles file drop, queue state, transport controls, analyser setup, visualizer selection, delete mode, and drag-reorder.
 
 ### Visualizer Runtime
 
 - `webview-ui/src/types.ts` defines the shared `VisualizerModule`, `VisualizerInstance`, and `VisualizerFrame` contract.
 - `webview-ui/src/visualizers/index.ts` is the registry entry point.
+- `webview-ui/src/visualizers/metallicCandy.ts` ports the metallic candy meter into the shared renderer contract, is now the default selection, and has been tuned to reduce harsh flashing.
 - `webview-ui/src/visualizers/pixelParty.ts` is the first normalized renderer, ported from the archived HTML source into a pure canvas module with no embedded upload UI or standalone page controls.
 
 ## Initial Decisions

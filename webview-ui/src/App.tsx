@@ -12,11 +12,14 @@ export function App() {
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isAudioReady, setIsAudioReady] = useState(false);
+  const [needsExplicitStart, setNeedsExplicitStart] = useState(false);
   const [isPlaylistOpen, setIsPlaylistOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
+  const [isTransportCollapsed, setIsTransportCollapsed] = useState(false);
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
   const [loopPlaylist, setLoopPlaylist] = useState(true);
+  const [volume, setVolume] = useState(0.8);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -29,7 +32,7 @@ export function App() {
   const selectedVisualizer =
     visualizers.find((entry) => entry.id === selectedVisualizerId) ?? visualizers[0];
   const hasTracks = playlist.length > 0;
-  const showStartOverlay = hasTracks && !isAudioReady && !isPlaying;
+  const showStartOverlay = hasTracks && needsExplicitStart && !isPlaying;
   const queueLabel = useMemo(
     () => `${playlist.length} track${playlist.length === 1 ? '' : 's'}`,
     [playlist.length]
@@ -89,6 +92,7 @@ export function App() {
 
     const handlePlay = () => {
       setIsPlaying(true);
+      setNeedsExplicitStart(false);
     };
 
     audio.addEventListener('timeupdate', handleTimeUpdate);
@@ -169,6 +173,32 @@ export function App() {
     return audio;
   };
 
+  const waitForPlayableAudio = async (audio: HTMLAudioElement) => {
+    if (audio.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA) {
+      return;
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const onReady = () => {
+        cleanup();
+        resolve();
+      };
+      const onError = () => {
+        cleanup();
+        reject(new Error('BeatBox could not read the selected audio file.'));
+      };
+      const cleanup = () => {
+        audio.removeEventListener('canplay', onReady);
+        audio.removeEventListener('loadeddata', onReady);
+        audio.removeEventListener('error', onError);
+      };
+
+      audio.addEventListener('canplay', onReady, { once: true });
+      audio.addEventListener('loadeddata', onReady, { once: true });
+      audio.addEventListener('error', onError, { once: true });
+    });
+  };
+
   const playSpecificTrack = async (track: PlaylistTrack) => {
     const audio = audioRef.current;
     if (!audio) {
@@ -180,11 +210,17 @@ export function App() {
       audio.load();
     }
 
+    audio.muted = false;
+    audio.volume = volume;
     setProgress(0);
     setErrorMessage(null);
 
     const playableAudio = await ensureAudioGraph();
-    await playableAudio.play();
+    await waitForPlayableAudio(playableAudio);
+    const playPromise = playableAudio.play();
+    if (playPromise) {
+      await playPromise;
+    }
   };
 
   const playCurrentTrack = async () => {
@@ -196,6 +232,7 @@ export function App() {
     try {
       await playSpecificTrack(activeTrack);
     } catch (error) {
+      setNeedsExplicitStart(true);
       setErrorMessage(
         error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
       );
@@ -272,10 +309,13 @@ export function App() {
     if (!hadExistingPlaylist && autoplayOnAdd) {
       setIsPlaying(true);
       void playSpecificTrack(nextTracks[0]).catch((error) => {
+        setNeedsExplicitStart(true);
         setErrorMessage(
           error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
         );
       });
+    } else if (!hadExistingPlaylist) {
+      setNeedsExplicitStart(true);
     }
 
     setErrorMessage(null);
@@ -474,34 +514,66 @@ export function App() {
               </div>
             ) : null}
 
-            <div className="beatbox-stage-overlay-controls">
-              <div className="beatbox-transport">
-                <IconButton
-                  label="Previous"
-                  title="Previous track"
-                  onClick={previousTrack}
-                  disabled={!hasTracks}
-                  icon={<PrevIcon />}
-                />
-                <IconButton
-                  label={isPlaying ? 'Pause' : 'Play'}
-                  title={isPlaying ? 'Pause' : 'Play'}
-                  onClick={togglePlayback}
-                  disabled={!hasTracks}
-                  icon={isPlaying ? <PauseIcon /> : <PlayIcon />}
-                  isPrimary
-                />
-                <IconButton
-                  label="Next"
-                  title="Next track"
-                  onClick={skipTrack}
-                  disabled={!hasTracks}
-                  icon={<NextIcon />}
-                />
+            <div className={isTransportCollapsed ? 'beatbox-stage-overlay-controls is-collapsed' : 'beatbox-stage-overlay-controls'}>
+              <div className="beatbox-transport-top">
+                <div className="beatbox-transport">
+                  <IconButton
+                    label="Previous"
+                    title="Previous track"
+                    onClick={previousTrack}
+                    disabled={!hasTracks}
+                    icon={<PrevIcon />}
+                  />
+                  <IconButton
+                    label={isPlaying ? 'Pause' : 'Play'}
+                    title={isPlaying ? 'Pause' : 'Play'}
+                    onClick={togglePlayback}
+                    disabled={!hasTracks}
+                    icon={isPlaying ? <PauseIcon /> : <PlayIcon />}
+                    isPrimary
+                  />
+                  <IconButton
+                    label="Next"
+                    title="Next track"
+                    onClick={skipTrack}
+                    disabled={!hasTracks}
+                    icon={<NextIcon />}
+                  />
+                </div>
+                <button
+                  type="button"
+                  className="beatbox-collapse-button"
+                  onClick={() => setIsTransportCollapsed((value) => !value)}
+                  title={isTransportCollapsed ? 'Expand controls' : 'Collapse controls'}
+                  aria-label={isTransportCollapsed ? 'Expand controls' : 'Collapse controls'}
+                >
+                  {isTransportCollapsed ? <ExpandIcon /> : <CollapseIcon />}
+                </button>
               </div>
-              <div className="beatbox-progress-track">
-                <span style={{ width: `${Math.max(2, progress * 100)}%` }} />
-              </div>
+              {!isTransportCollapsed ? (
+                <>
+                  <label className="beatbox-volume">
+                    <VolumeIcon />
+                    <input
+                      type="range"
+                      min="0"
+                      max="1"
+                      step="0.01"
+                      value={volume}
+                      onChange={(event) => {
+                        const nextVolume = Number(event.target.value);
+                        setVolume(nextVolume);
+                        if (audioRef.current) {
+                          audioRef.current.volume = nextVolume;
+                        }
+                      }}
+                    />
+                  </label>
+                  <div className="beatbox-progress-track">
+                    <span style={{ width: `${Math.max(2, progress * 100)}%` }} />
+                  </div>
+                </>
+              ) : null}
             </div>
           </>
         )}
@@ -606,6 +678,15 @@ export function App() {
                   onChange={(event) => setLoopPlaylist(event.target.checked)}
                 />
                 <span>Loop playlist</span>
+              </label>
+
+              <label className="beatbox-toggle">
+                <input
+                  type="checkbox"
+                  checked={autoplayOnAdd}
+                  onChange={(event) => setAutoplayOnAdd(event.target.checked)}
+                />
+                <span>Autoplay after first import</span>
               </label>
 
               <div className="beatbox-meta-grid">
@@ -750,6 +831,31 @@ function CloseIcon() {
     <SvgIcon>
       <path d="M6 6l12 12" />
       <path d="M18 6l-12 12" />
+    </SvgIcon>
+  );
+}
+
+function VolumeIcon() {
+  return (
+    <SvgIcon>
+      <path d="M4 10h4l5-4v12l-5-4H4Z" />
+      <path d="M17 9a4 4 0 0 1 0 6" />
+    </SvgIcon>
+  );
+}
+
+function CollapseIcon() {
+  return (
+    <SvgIcon>
+      <path d="M8 10l4 4l4-4" />
+    </SvgIcon>
+  );
+}
+
+function ExpandIcon() {
+  return (
+    <SvgIcon>
+      <path d="M8 14l4-4l4 4" />
     </SvgIcon>
   );
 }
