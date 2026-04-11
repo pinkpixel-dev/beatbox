@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stellar Symphony — Fixed</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      overflow: hidden;
+      background: radial-gradient(ellipse at bottom, #1B2735 0%, #090A0F 100%);
+      font-family: "Courier New", monospace;
+    }
+    #canvas { display: block; width: 100vw; height: 100vh; }
+    .controls { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; z-index: 10; transition: opacity 0.5s; }
+    .controls.hidden { opacity: 0; pointer-events: none; }
+    h1 {
+      font-size: 5rem; font-weight: 800; letter-spacing: 0.5rem; margin-bottom: 2rem;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+      background-size: 200% 200%; -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+      animation: starGlow 4s ease infinite; filter: drop-shadow(0 0 30px rgba(118, 75, 162, 0.6)); text-shadow: 0 0 60px rgba(102, 126, 234, 0.8);
+    }
+    @keyframes starGlow { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    .upload-btn { position: relative; display: inline-block; padding: 1.2rem 2.4rem; font-size: 1.25rem; font-weight: 700; color: #fff; background: linear-gradient(135deg, #667eea, #764ba2); border: 2px solid rgba(255,255,255,.3); border-radius: 48px; cursor: pointer; transition: all .25s; box-shadow: 0 0 40px rgba(102,126,234,.5), 0 0 80px rgba(118,75,162,.3); text-transform: uppercase; letter-spacing: .2rem; }
+    .upload-btn:hover { transform: scale(1.04); box-shadow: 0 0 60px rgba(102,126,234,.8), 0 0 100px rgba(118,75,162,.5); }
+    input[type="file"] { display: none; }
+    .info { position: absolute; bottom: 1.2rem; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,.75); font-size: .95rem; z-index: 10; text-align: center; text-shadow: 0 0 10px rgba(102,126,234,.6); }
+    .playing-info { position: absolute; top: 1rem; left: 50%; transform: translateX(-50%); color: rgba(255,255,255,.95); font-size: 1.1rem; z-index: 10; text-align: center; opacity: 0; transition: opacity .5s; text-shadow: 0 0 15px rgba(102,126,234,.8); }
+    .playing-info.show { opacity: 1; }
+    /* minimal debug overlay */
+    #debug { position: absolute; left: 12px; bottom: 12px; z-index: 20; color: #cfe3ff; font-size: 12px; background: rgba(0,0,0,.35); padding: 6px 8px; border-radius: 8px; backdrop-filter: blur(6px); display:none; }
+    #debug.show { display: block; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <div class="controls" id="controls">
+    <h1>STELLAR<br />SYMPHONY</h1>
+    <label for="audioFile" class="upload-btn"><span>Upload Audio</span></label>
+    <input type="file" id="audioFile" accept="audio/*" />
+  </div>
+
+  <div class="playing-info" id="playingInfo"></div>
+  <div class="info">Constellations continuously form to your music ✨</div>
+  <div id="debug"></div>
+
+  <script>
+    // ====== Canvas / Context ======
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+    const controls = document.getElementById("controls");
+    const playingInfo = document.getElementById("playingInfo");
+    const audioFileInput = document.getElementById("audioFile");
+    const debugEl = document.getElementById("debug");
+
+    let audioContext, analyser, dataArray, bufferLength, audio;
+    let time = 0;
+
+    // ====== Classes (declared BEFORE any usage) ======
+    class Star {
+      constructor(x, y) {
+        this.x = x; this.y = y;
+        this.baseSize = Math.random() * 2 + 0.5;
+        this.size = this.baseSize;
+        this.twinkleSpeed = Math.random() * 0.02 + 0.01;
+        this.twinklePhase = Math.random() * Math.PI * 2;
+        this.brightness = Math.random() * 0.5 + 0.5;
+      }
+      update() {
+        this.twinklePhase += this.twinkleSpeed;
+        this.brightness = 0.3 + (Math.sin(this.twinklePhase) * 0.5 + 0.5) * 0.7;
+        this.size = this.baseSize * (0.8 + this.brightness * 0.4);
+      }
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.brightness;
+        const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 3);
+        gradient.addColorStop(0, "rgba(255,255,255,1)");
+        gradient.addColorStop(0.3, "rgba(200,220,255,0.6)");
+        gradient.addColorStop(1, "rgba(100,150,255,0)");
+        ctx.fillStyle = gradient;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "white"; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    class ConstellationNode {
+      constructor(x, y, energy) {
+        this.x = x; this.y = y;
+        this.baseSize = 3 + energy * 3;
+        this.size = 0; this.targetSize = this.baseSize;
+        this.pulsePhase = Math.random() * Math.PI * 2;
+        this.alpha = 0; this.targetAlpha = 1;
+      }
+      update(audioValue) {
+        this.size += (this.targetSize - this.size) * 0.1;
+        this.alpha += (this.targetAlpha - this.alpha) * 0.07;
+        this.pulsePhase += 0.05;
+        const pulse = Math.sin(this.pulsePhase) * 0.3 + 1;
+        this.targetSize = this.baseSize * (1 + audioValue * 0.5) * pulse;
+      }
+      draw() {
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, this.size * 4);
+        gradient.addColorStop(0, "rgba(170,210,255,1)");
+        gradient.addColorStop(0.4, "rgba(120,170,255,0.7)");
+        gradient.addColorStop(1, "rgba(60,110,220,0)");
+        ctx.fillStyle = gradient; ctx.shadowBlur = 24; ctx.shadowColor = "rgba(170,210,255,0.9)";
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size * 4, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "white"; ctx.shadowBlur = 18; ctx.shadowColor = "white";
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = `rgba(210,235,255, ${this.alpha * 0.7})`; ctx.lineWidth = 1.6; ctx.shadowBlur = 12;
+        ctx.beginPath(); ctx.moveTo(this.x - this.size * 3, this.y); ctx.lineTo(this.x + this.size * 3, this.y); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(this.x, this.y - this.size * 3); ctx.lineTo(this.x, this.y + this.size * 3); ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    class Constellation {
+      constructor(cx, cy, energy) {
+        this.nodes = []; this.connections = [];
+        this.alpha = 0; this.targetAlpha = 1;
+        this.life = 16000; // longer life
+        this.age = 0; this.dead = false;
+        const nodeCount = Math.floor(6 + Math.random() * 5);
+        const radius = 90 + energy * 120;
+        for (let i = 0; i < nodeCount; i++) {
+          const angle = (i / nodeCount) * Math.PI * 2 + Math.random() * 0.5;
+          const dist = radius * (0.6 + Math.random() * 0.5);
+          const x = cx + Math.cos(angle) * dist;
+          const y = cy + Math.sin(angle) * dist;
+          this.nodes.push(new ConstellationNode(x, y, energy));
+        }
+        for (let i = 0; i < nodeCount; i++) this.connections.push([i, (i + 1) % nodeCount]);
+        const extra = Math.floor(2 + Math.random() * 3);
+        for (let i = 0; i < extra; i++) {
+          const a = Math.floor(Math.random() * nodeCount);
+          const b = Math.floor(Math.random() * nodeCount);
+          if (a !== b && !this.connections.some(c => (c[0] === a && c[1] === b) || (c[0] === b && c[1] === a))) this.connections.push([a, b]);
+        }
+      }
+      update(audioValue, dt) {
+        this.age += dt;
+        if (this.age < 1000) this.targetAlpha = this.age / 1000; else if (this.age > this.life - 2500) this.targetAlpha = Math.max(0, (this.life - this.age) / 2500);
+        this.alpha += (this.targetAlpha - this.alpha) * 0.06;
+        this.nodes.forEach(n => n.update(audioValue));
+        if (this.age > this.life) this.dead = true;
+      }
+      draw() {
+        ctx.save(); ctx.globalAlpha = this.alpha;
+        this.connections.forEach(([a, b]) => {
+          const A = this.nodes[a], B = this.nodes[b];
+          const g = ctx.createLinearGradient(A.x, A.y, B.x, B.y);
+          g.addColorStop(0, "rgba(170,210,255,0.95)");
+          g.addColorStop(0.5, "rgba(120,190,255,0.8)");
+          g.addColorStop(1, "rgba(170,210,255,0.95)");
+          ctx.strokeStyle = g; ctx.lineWidth = 2.2; ctx.shadowBlur = 18; ctx.shadowColor = "rgba(170,210,255,0.9)";
+          ctx.beginPath(); ctx.moveTo(A.x, A.y); ctx.lineTo(B.x, B.y); ctx.stroke();
+        });
+        this.nodes.forEach(n => n.draw());
+        ctx.restore();
+      }
+    }
+
+    class ShootingStar {
+      constructor() { this.reset(); }
+      reset() {
+        this.active = false;
+        this.x = Math.random() * canvas.width * 0.35;
+        this.y = Math.random() * canvas.height * 0.35;
+        this.vx = 9 + Math.random() * 7; this.vy = 5 + Math.random() * 5;
+        this.life = 1.4; // brighter start
+        this.length = 100 + Math.random() * 60; this.hue = Math.random() * 60 + 180;
+      }
+      launch() { this.reset(); this.active = true; }
+      update(dt) {
+        if (!this.active) return;
+        this.x += this.vx; this.y += this.vy; this.life -= dt * 0.0009; // slower fade
+        if (this.life <= 0 || this.x > canvas.width || this.y > canvas.height) this.active = false;
+      }
+      draw() {
+        if (!this.active) return;
+        ctx.save();
+        const oldComp = ctx.globalCompositeOperation; ctx.globalCompositeOperation = "lighter";
+        const alpha = Math.max(0, Math.min(1, this.life));
+        const gx = this.x - this.vx * 12, gy = this.y - this.vy * 12;
+        const grad = ctx.createLinearGradient(this.x, this.y, gx, gy);
+        grad.addColorStop(0, `hsla(${this.hue}, 100%, 95%, ${Math.max(0.85, alpha)})`);
+        grad.addColorStop(0.25, `hsla(${this.hue}, 100%, 75%, ${Math.max(0.7, alpha * 0.8)})`);
+        grad.addColorStop(1, `hsla(${this.hue}, 100%, 50%, 0)`);
+        ctx.strokeStyle = grad; ctx.lineWidth = 4.5; ctx.shadowBlur = 30; ctx.shadowColor = `hsl(${this.hue}, 100%, 70%)`; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(this.x, this.y); ctx.lineTo(gx, gy); ctx.stroke();
+        const head = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, 9);
+        head.addColorStop(0, `hsla(${this.hue}, 100%, 100%, ${Math.max(0.9, alpha)})`);
+        head.addColorStop(1, `hsla(${this.hue}, 100%, 70%, 0)`);
+        ctx.fillStyle = head; ctx.beginPath(); ctx.arc(this.x, this.y, 9, 0, Math.PI * 2); ctx.fill();
+        ctx.globalCompositeOperation = oldComp;
+        ctx.restore();
+      }
+    }
+
+    // ====== State ======
+    const stars = [];
+    const constellations = [];
+    const shootingStars = [];
+
+    // --- HiDPI crisp rendering ---
+    function resizeCanvas() {
+      const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+      const displayW = window.innerWidth;
+      const displayH = window.innerHeight;
+      canvas.style.width = displayW + "px";
+      canvas.style.height = displayH + "px";
+      canvas.width = Math.floor(displayW * dpr);
+      canvas.height = Math.floor(displayH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      initStars();
+    }
+
+    function initStars() {
+      stars.length = 0;
+      const count = 320;
+      for (let i = 0; i < count; i++) stars.push(new Star(Math.random() * window.innerWidth, Math.random() * window.innerHeight));
+    }
+
+    function initShootingStars() {
+      shootingStars.length = 0;
+      for (let i = 0; i < 6; i++) shootingStars.push(new ShootingStar());
+    }
+
+    audioFileInput.addEventListener("change", handleFileSelect);
+
+    function handleFileSelect(e) {
+      const file = e.target.files[0]; if (!file) return;
+      controls.classList.add("hidden");
+      playingInfo.textContent = `Now Playing: ${file.name}`; playingInfo.classList.add("show");
+      if (audio) audio.pause();
+      audio = new Audio(); audio.src = URL.createObjectURL(file);
+      if (!audioContext) {
+        audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioContext.createAnalyser(); analyser.fftSize = 512; bufferLength = analyser.frequencyBinCount; dataArray = new Uint8Array(bufferLength);
+      }
+      const source = audioContext.createMediaElementSource(audio);
+      source.connect(analyser); analyser.connect(audioContext.destination);
+      audio.play();
+      startAnimating();
+    }
+
+    let rafStarted = false;
+    let lastBeatTime = 0;
+    let lastAutoSpawn = 0;
+    const AUTO_SPAWN_INTERVAL = 1400; // ms
+    const MAX_CONSTELLATIONS = 16;
+    const bassHistory = []; const BASS_HISTORY_LEN = 40;
+
+    function startAnimating() { if (!rafStarted) { rafStarted = true; requestAnimationFrame(loop); } }
+
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      const gradient = ctx.createRadialGradient(window.innerWidth / 2, window.innerHeight, 0, window.innerWidth / 2, window.innerHeight, window.innerHeight);
+      gradient.addColorStop(0, "rgba(27,39,53,0.28)");
+      gradient.addColorStop(1, "rgba(9,10,15,0.28)");
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
+
+      time += 0.016;
+      let bassValue = 0, midValue = 0, trebleValue = 0;
+
+      if (analyser) {
+        analyser.getByteFrequencyData(dataArray);
+        for (let i = 0; i < 8; i++) bassValue += dataArray[i]; bassValue /= 8 * 255;
+        for (let i = 20; i < 80; i++) midValue += dataArray[i]; midValue /= 60 * 255;
+        for (let i = 100; i < 180; i++) trebleValue += dataArray[i]; trebleValue /= 80 * 255;
+        bassHistory.push(bassValue); if (bassHistory.length > BASS_HISTORY_LEN) bassHistory.shift();
+        const avgBass = bassHistory.reduce((a,b)=>a+b,0) / bassHistory.length;
+        const now = performance.now();
+
+        // Beat-based spawn
+        if (bassValue > avgBass + 0.12 && now - lastBeatTime > 320) {
+          spawnConstellation(bassValue);
+          lastBeatTime = now;
+          maybeLaunchShootingStar();
+        }
+        // Safety net: auto-spawn to keep the sky lively even on quiet tracks
+        if (now - lastAutoSpawn > AUTO_SPAWN_INTERVAL) {
+          spawnConstellation(Math.max(0.35, bassValue));
+          lastAutoSpawn = now;
+          if (Math.random() < 0.5) maybeLaunchShootingStar();
+        }
+      } else {
+        // Idle mode: spawn slowly even without audio
+        if (performance.now() - lastAutoSpawn > AUTO_SPAWN_INTERVAL * 1.5) {
+          spawnConstellation(0.4);
+          lastAutoSpawn = performance.now();
+          if (Math.random() < 0.35) maybeLaunchShootingStar();
+        }
+      }
+
+      // Stars background
+      for (let i = 0; i < stars.length; i++) { stars[i].update(); stars[i].draw(); }
+
+      // Update/draw constellations; remove dead using reverse loop
+      for (let i = constellations.length - 1; i >= 0; i--) {
+        const c = constellations[i];
+        c.update(midValue, 16);
+        c.draw();
+        if (c.dead) constellations.splice(i, 1);
+      }
+
+      // Shooting stars on top
+      for (let i = 0; i < shootingStars.length; i++) { shootingStars[i].update(16); shootingStars[i].draw(); }
+
+      // Treble sparkles
+      if (trebleValue > 0.5) {
+        const sparkleCount = Math.floor(trebleValue * 20);
+        for (let i = 0; i < sparkleCount; i++) {
+          const x = Math.random() * window.innerWidth, y = Math.random() * window.innerHeight, size = Math.random() * 2 + 1;
+          ctx.save(); ctx.globalAlpha = Math.random() * 0.6 + 0.5; ctx.fillStyle = "white"; ctx.shadowBlur = 12; ctx.shadowColor = "rgba(200,230,255,0.9)";
+          ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+      }
+    }
+
+    function spawnConstellation(energy) {
+      if (constellations.length >= MAX_CONSTELLATIONS) {
+        constellations.shift();
+      }
+      const margin = 110;
+      const x = margin + Math.random() * (window.innerWidth - margin * 2);
+      const y = margin + Math.random() * (window.innerHeight - margin * 2);
+      constellations.push(new Constellation(x, y, energy));
+    }
+
+    function maybeLaunchShootingStar() {
+      const s = shootingStars.find(st => !st.active);
+      if (s) s.launch();
+    }
+
+    // ====== Init (after classes are defined) ======
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+    initShootingStars();
+
+    // ====== Lightweight Runtime Tests ======
+    // Toggle overlay with `T`
+    window.addEventListener('keydown', (e)=>{ if ((e.key||'').toLowerCase()==='t') debugEl.classList.toggle('show'); });
+
+    function test(name, fn){
+      try { fn(); log(`✅ ${name}`); }
+      catch(err){ log(`❌ ${name} — ${err.message}`); }
+    }
+    function log(msg){ console.log(msg); debugEl.innerHTML += `${msg}<br/>`; }
+
+    (function runTests(){
+      debugEl.innerHTML = '<b>Self‑tests (press T to toggle)</b><br/>';
+      test('Star is defined before initStars()', ()=>{ if (typeof Star !== 'function') throw new Error('Star not defined'); });
+      test('initStars() creates stars', ()=>{ const before = stars.length; initStars(); if (stars.length === before) throw new Error('Stars not created'); });
+      test('spawnConstellation() pushes one', ()=>{ const before = constellations.length; spawnConstellation(0.5); if (constellations.length !== before+1) throw new Error('No constellation spawned'); });
+      test('ShootingStar launch activates one', ()=>{ const s = new ShootingStar(); if (s.active) throw new Error('New star should be inactive'); s.launch(); if (!s.active) throw new Error('Launch failed'); });
+    })();
+  </script>
+</body>
+</html>

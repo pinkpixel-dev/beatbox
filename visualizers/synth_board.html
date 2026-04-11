@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Synth Board Audio Visualizer</title>
+  <!-- Pixel/terminal vibes -->
+  <link href="https://fonts.googleapis.com/css2?family=VT323&display=swap" rel="stylesheet">
+  <!-- anime.js for a few modern motion sprinkles -->
+  <script src="https://cdn.jsdelivr.net/npm/animejs@3.2.1/lib/anime.min.js"></script>
+  <style>
+    :root{
+      --bg:#05060a;
+      --crtGlow:rgba(0,255,200,0.08);
+      --grid:#0b1020;
+      --accent:#00ffd5;
+      --scan:#0affc7;
+      --text:#dbf7ff;
+      --panel:#0a0e18;
+      --panelStroke:#18243d;
+      --shadow:rgba(0,0,0,.6);
+      --ansi0:#000000; --ansi1:#aa0000; --ansi2:#00aa00; --ansi3:#aa5500;
+      --ansi4:#0000aa; --ansi5:#aa00aa; --ansi6:#00aaaa; --ansi7:#aaaaaa;
+      --ansi8:#555555; --ansi9:#ff5555; --ansi10:#55ff55; --ansi11:#ffff55;
+      --ansi12:#5555ff; --ansi13:#ff55ff; --ansi14:#55ffff; --ansi15:#ffffff;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-family:"VT323", monospace}
+    #app{position:fixed;inset:0;display:grid;grid-template-rows:auto 1fr;}
+    header{
+      display:flex;gap:.75rem;align-items:center;justify-content:space-between;
+      padding:10px 14px;margin-top:90px;border-bottom:1px solid var(--panelStroke);
+      background:linear-gradient(180deg, rgba(10,14,24,.8), rgba(6,8,14,.6));
+      box-shadow:0 2px 12px var(--shadow), inset 0 -1px 0 rgba(255,255,255,.03);
+      text-shadow:0 0 8px var(--crtGlow);
+    }
+    header .brand{display:flex;gap:.6rem;align-items:center;letter-spacing:.5px}
+    .badge{border:1px solid var(--panelStroke);padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.25)}
+    .controls{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+    .btn{
+      font-family:inherit;border:1px solid var(--panelStroke);background:var(--panel);
+      color:var(--text);padding:6px 10px;border-radius:8px;cursor:pointer;letter-spacing:.4px;
+      transition:transform .08s ease, box-shadow .08s ease;
+      box-shadow:0 2px 0 #000;
+    }
+    .btn:hover{transform:translateY(-1px);box-shadow:0 4px 0 #000}
+    .btn:active{transform:translateY(1px);box-shadow:0 1px 0 #000}
+    .hotkey{opacity:.75;margin-left:.25rem}
+    input[type=file]{display:none}
+    .lcd{font-size:18px;color:var(--ansi14)}
+
+    #stage{position:relative;isolation:isolate}
+    canvas{position:absolute;inset:0;width:100%;height:100%;display:block;image-rendering:pixelated}
+
+    /* CRT/scanline love */
+    #overlays{position:absolute;inset:0;pointer-events:none}
+    .scanlines{position:absolute;inset:0;background:
+      repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,.06) 0px,
+        rgba(255,255,255,.0) 1px,
+        rgba(0,0,0,.04) 2px,
+        rgba(0,0,0,0) 3px
+      );mix-blend-mode:overlay;opacity:.4;}
+    .vignette{position:absolute;inset:0;box-shadow:inset 0 0 200px rgba(0,0,0,.65), inset 0 0 40px rgba(0,0,0,.6)}
+    .glow{position:absolute;inset:-2%;filter:blur(12px);background:radial-gradient(60% 50% at 50% 50%, rgba(0,255,213,.12), transparent 60%)}
+
+    /* bottom status bar */
+    footer{
+      display:flex;align-items:center;gap:10px;padding:6px 10px;border-top:1px solid var(--panelStroke);
+      background:linear-gradient(0deg, rgba(10,14,24,.85), rgba(6,8,14,.6));
+      font-size:18px;letter-spacing:.3px
+    }
+    .dot{width:8px;height:8px;border-radius:50%;background:var(--ansi10);box-shadow:0 0 10px var(--ansi10)}
+    .ticker{white-space:nowrap;overflow:hidden;flex:1}
+    .ticker span{display:inline-block;padding-left:100%;animation:ticker 20s linear infinite}
+    @keyframes ticker{from{transform:translateX(0)} to{transform:translateX(-100%)} }
+
+    /* ANSI frame made of box-drawing chars */
+    .frame{
+      position:absolute;inset:20px;border:2px solid var(--panelStroke);pointer-events:none;
+      box-shadow:0 0 0 1px rgba(255,255,255,.02), 0 0 18px rgba(0,255,213,.06);
+      border-radius:10px
+    }
+    .frame:before,.frame:after{content:"";position:absolute;inset:-1px;border-radius:10px}
+    .frame:before{box-shadow:inset 0 0 0 1px rgba(255,255,255,.04)}
+    .frame:after{box-shadow:0 0 60px rgba(0,255,213,.08), inset 0 0 120px rgba(0,0,0,.4)}
+
+    /* tiny help */
+    .help{position:absolute;right:14px;top:12px;font-size:16px;opacity:.9}
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <span class="badge" style="color:var(--ansi12)">BBS</span>
+        <span class="badge" style="color:var(--ansi13)">ANSI</span>
+        <span class="badge" style="color:var(--ansi14)">CRT</span>
+        <div class="lcd" id="status">IDLE ▒▒▒</div>
+      </div>
+      <div class="controls">
+        <label class="btn">Load Audio<input id="fileInput" type="file" accept="audio/*" /></label>
+        <button id="micBtn" class="btn">Use Microphone<span class="hotkey">(M)</span></button>
+        <button id="playBtn" class="btn">Play/Pause<span class="hotkey">(Space)</span></button>
+        <button id="modeBtn" class="btn">Mode<span class="hotkey">(V)</span></button>
+        <button id="themeBtn" class="btn">Palette<span class="hotkey">(C)</span></button>
+        <button id="crtBtn" class="btn">CRT FX<span class="hotkey">(B)</span></button>
+      </div>
+    </header>
+
+    <div id="stage">
+      <canvas id="plasma"></canvas>
+      <canvas id="bars"></canvas>
+      <canvas id="ascii"></canvas>
+      <div id="overlays">
+        <div class="glow"></div>
+        <div class="scanlines" id="scan"></div>
+        <div class="vignette"></div>
+        <div class="frame"></div>
+        <div class="help">Keys: Space ▸/❚❚ · V Mode · C Palette · B CRT · M Mic</div>
+      </div>
+    </div>
+
+    <footer>
+      <div class="dot" id="dot"></div>
+      <div class="ticker"><span id="tickerText">WELCOME TO SYNTH-BOARD 2.3 — SYSOP: SIZZLEBOP — ANSI HIGH COLOR • STEREO 44.1kHz • PRESS M FOR MICROPHONE • DRAG & DROP AN AUDIO FILE — LONG LIVE 14-YEAR-OLD YOU, 1996!</span></div>
+    </footer>
+  </div>
+
+  <script>
+  // --- Setup basics
+  const cvsPlasma = document.getElementById('plasma');
+  const cvsBars   = document.getElementById('bars');
+  const cvsAscii  = document.getElementById('ascii');
+  const ctxP = cvsPlasma.getContext('2d');
+  const ctxB = cvsBars.getContext('2d');
+  const ctxA = cvsAscii.getContext('2d');
+  const statusEl = document.getElementById('status');
+  const scanEl = document.getElementById('scan');
+  const dotEl = document.getElementById('dot');
+  const tickerText = document.getElementById('tickerText');
+
+  let W=innerWidth, H=innerHeight - 92; // account for header/footer
+  function resize(){
+    W = innerWidth; H = innerHeight - 92;
+    [cvsPlasma, cvsBars, cvsAscii].forEach(c=>{ c.width=W; c.height=H; });
+  }
+  addEventListener('resize', resize); resize();
+
+  // --- Audio plumbing
+  let actx, analyser, source, dataArray, freqArray, audioEl;
+  let running = false;
+
+  function ensureAudio(){
+    if(!actx){
+      actx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = actx.createAnalyser();
+      analyser.fftSize = 2048;
+      const bufferLength = analyser.frequencyBinCount;
+      dataArray = new Uint8Array(bufferLength);
+      freqArray = new Uint8Array(bufferLength);
+    }
+  }
+
+  async function useMic(){
+    ensureAudio();
+    if(source) source.disconnect();
+    const stream = await navigator.mediaDevices.getUserMedia({ audio:true });
+    source = actx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    statusEl.textContent = 'MIC LIVE ▓▓▓';
+    running = true; actx.resume();
+  }
+
+  function useFile(file){
+    ensureAudio();
+    if(audioEl) audioEl.pause();
+    audioEl = new Audio();
+    audioEl.src = URL.createObjectURL(file);
+    audioEl.crossOrigin = 'anonymous';
+    audioEl.loop = true;
+    const track = actx.createMediaElementSource(audioEl);
+    if(source) source.disconnect();
+    source = track; source.connect(analyser); analyser.connect(actx.destination);
+    audioEl.play(); running = true; actx.resume();
+    statusEl.textContent = `PLAYING ▓▓▓ ${file.name}`;
+  }
+
+  // UI wires
+  const fileInput = document.getElementById('fileInput');
+  document.getElementById('micBtn').onclick = () => useMic();
+  document.getElementById('playBtn').onclick = () => { if(audioEl){ audioEl.paused?audioEl.play():audioEl.pause(); } };
+  document.getElementById('modeBtn').onclick = () => { mode=(mode+1)%modes.length; pulseUI(); };
+  document.getElementById('themeBtn').onclick = () => { paletteIndex=(paletteIndex+1)%palettes.length; };
+  document.getElementById('crtBtn').onclick = () => { crt = !crt; scanEl.style.opacity = crt? .4 : .12; };
+  fileInput.onchange = e=> { if(e.target.files[0]) useFile(e.target.files[0]); };
+
+  // Drag & drop
+  window.addEventListener('dragover', e=>{ e.preventDefault(); });
+  window.addEventListener('drop', e=>{
+    e.preventDefault();
+    if(e.dataTransfer.files && e.dataTransfer.files[0]){ useFile(e.dataTransfer.files[0]); }
+  });
+
+  // Hotkeys
+  window.addEventListener('keydown', e=>{
+    if(e.code==='Space'){ e.preventDefault(); if(audioEl){ audioEl.paused?audioEl.play():audioEl.pause(); } }
+    if(e.key==='v' || e.key==='V'){ mode=(mode+1)%modes.length; pulseUI(); }
+    if(e.key==='c' || e.key==='C'){ paletteIndex=(paletteIndex+1)%palettes.length; }
+    if(e.key==='b' || e.key==='B'){ crt=!crt; scanEl.style.opacity = crt? .4 : .12; }
+    if(e.key==='m' || e.key==='M'){ useMic(); }
+  });
+
+  // --- Visual bits: ANSI plasma + bars + ASCII oscilloscope/scrolltext
+  // Palettes (classic ANSI-ish plus neon)
+  const palettes = [
+    ['#0d0f1a','#001c37','#012d5e','#005a9c','#00ffd5','#f0faff'], // Cyan neon over abyss
+    ['#0b0b0b','#1b1b1b','#3a0a3a','#7b0d7b','#ff55ff','#ffe6ff'], // Magenta DOS night
+    ['#020b07','#03150d','#06321c','#0b6b3b','#55ff55','#eaffea'], // Green phosphor
+    ['#0e0606','#2a0a0a','#5a1010','#aa1e1e','#ff5555','#fff0f0'], // Red alert
+  ];
+  let paletteIndex = 0;
+  let crt = true;
+
+  // Offscreen low-res plasma, then upscale for chunky pixels
+  const plasmaScale = 0.25; // 25% res for speed
+  const plasmaOff = document.createElement('canvas');
+  const pctx = plasmaOff.getContext('2d');
+
+  function drawPlasma(t){
+    plasmaOff.width = Math.max(1, (W*plasmaScale)|0);
+    plasmaOff.height = Math.max(1, (H*plasmaScale)|0);
+    const img = pctx.createImageData(plasmaOff.width, plasmaOff.height);
+    const pal = palettes[paletteIndex];
+
+    for(let y=0; y<img.height; y++){
+      for(let x=0; x<img.width; x++){
+        const i = (y*img.width + x)*4;
+        // Retro plasma formula: layered sines + time
+        const v = (
+          Math.sin(x*0.06 + t*0.0019) +
+          Math.sin((x*0.03 + y*0.04) + t*0.0013) +
+          Math.sin((x+y)*0.02 + t*0.0011)
+        ) / 3; // -1..1
+        // Map to 0..1, then lerp across palette
+        const n = (v+1)/2; // 0..1
+        const c = lerpPalette(pal, n);
+        img.data[i+0]=c[0]; img.data[i+1]=c[1]; img.data[i+2]=c[2]; img.data[i+3]=255;
+      }
+    }
+    pctx.putImageData(img,0,0);
+    ctxP.imageSmoothingEnabled=false;
+    ctxP.clearRect(0,0,W,H);
+    ctxP.drawImage(plasmaOff,0,0,W,H);
+
+    // subtle grid overlay to sell the terminal
+    ctxP.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctxP.lineWidth = 1;
+    const step = 24;
+    ctxP.beginPath();
+    for(let x=0;x<W;x+=step){ ctxP.moveTo(x,0); ctxP.lineTo(x,H); }
+    for(let y=0;y<H;y+=step){ ctxP.moveTo(0,y); ctxP.lineTo(W,y); }
+    ctxP.stroke();
+  }
+
+  function lerpPalette(palette, n){
+    const L = palette.length-1;
+    const idx = Math.min(L-1, Math.floor(n*L));
+    const a = hexToRgb(palette[idx]);
+    const b = hexToRgb(palette[idx+1]);
+    const f = n*L - idx;
+    return [
+      (a.r + (b.r-a.r)*f)|0,
+      (a.g + (b.g-a.g)*f)|0,
+      (a.b + (b.b-a.b)*f)|0,
+    ];
+  }
+  function hexToRgb(h){
+    const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(h);
+    return {r:parseInt(m[1],16),g:parseInt(m[2],16),b:parseInt(m[3],16)};
+  }
+
+  // Bars (ANSI block bars + peak dots + bass tunnel)
+  let mode = 0; // 0 bars, 1 bass tunnel, 2 ascii scope
+  const modes = ['BARS','TUNNEL','ASCII'];
+  const peaks = [];
+  function drawBars(t){
+    ctxB.clearRect(0,0,W,H);
+    if(!analyser){
+      drawIdleBars(t); return;
+    }
+    analyser.getByteTimeDomainData(dataArray);
+    analyser.getByteFrequencyData(freqArray);
+    const columns = 64;
+    const colW = W/columns;
+    const maxH = H*0.55;
+    for(let i=0;i<columns;i++){
+      const fIdx = Math.floor(i/columns*freqArray.length);
+      const val = freqArray[fIdx]/255; // 0..1
+      const h = val*maxH;
+      const x = i*colW + 2;
+      const y = H - h - 30;
+      // Bar
+      const hue = 180 + i*3 + Math.sin(t*0.002+i)*30; // dynamic cyan-purple sweep
+      ctxB.fillStyle = `hsl(${hue}, 90%, ${crt?55:62}%)`;
+      roundRect(ctxB,x,y,colW-4,h,6,true,false);
+      // Peak dot
+      peaks[i] = Math.max(peaks[i]||0, y);
+      peaks[i] += 0.9; // gravity
+      if(y < peaks[i]) peaks[i] = y;
+      ctxB.fillStyle = `hsl(${hue}, 90%, 80%)`;
+      ctxB.fillRect(x+colW/2-2, peaks[i]-6, 4, 4);
+    }
+
+    // Barrel warp (fake CRT curvature)
+    if(crt){
+      ctxB.globalCompositeOperation = 'overlay';
+      ctxB.fillStyle = 'rgba(0,0,0,.25)';
+      const grd = ctxB.createRadialGradient(W/2,H/2,Math.min(W,H)*0.1,W/2,H/2,Math.max(W,H));
+      grd.addColorStop(0,'rgba(0,0,0,0)');
+      grd.addColorStop(1,'rgba(0,0,0,0.35)');
+      ctxB.fillStyle = grd; ctxB.fillRect(0,0,W,H);
+      ctxB.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  function drawIdleBars(t){
+    const columns = 64; const colW = W/columns; const maxH = H*0.45;
+    for(let i=0;i<columns;i++){
+      const h = (Math.sin(t*0.002 + i*0.35)*0.5+0.5)*maxH*0.5 + maxH*0.2;
+      const x = i*colW + 2; const y = H - h - 30;
+      ctxB.fillStyle = `hsl(${180+i*3},90%,45%)`;
+      roundRect(ctxB,x,y,colW-4,h,6,true,false);
+    }
+  }
+
+  // ASCII oscilloscope + scrolling ANSI text art
+  let scrollX = 0; const asciiCols = 120; const asciiRows = 34;
+  function drawAscii(t){
+    ctxA.clearRect(0,0,W,H);
+    ctxA.font = '20px VT323';
+    ctxA.textBaseline = 'top';
+
+    const cw = Math.floor(W/asciiCols);
+    const ch = Math.floor(H/asciiRows);
+
+    // Wave oscilloscope across middle
+    let wave = [];
+    if(analyser){
+      analyser.getByteTimeDomainData(dataArray);
+      for(let i=0;i<asciiCols;i++){
+        const idx = Math.floor(i/asciiCols * dataArray.length);
+        const v = (dataArray[idx]-128)/128; // -1..1
+        wave[i] = v;
+      }
+    } else {
+      for(let i=0;i<asciiCols;i++) wave[i] = Math.sin(i*0.2 + t*0.01)*0.5;
+    }
+
+    const mid = Math.floor(asciiRows/2);
+    for(let i=0;i<asciiCols;i++){
+      const y = mid + Math.floor(wave[i]*10);
+      const char = ['·','░','▒','▓','█'][Math.floor((wave[i]+1)/0.5)%5] || '▓';
+      ctxA.fillStyle = `hsl(${280 + Math.sin(t*0.002+i)*40},100%,70%)`;
+      ctxA.fillText(char, i*cw+2, y*ch);
+    }
+
+    // Scrolling ANSI banner
+    scrollX -= 2; if(scrollX < -W*2) scrollX = W;
+    const banner = "║ █▀ █ █ █▄▀ ▀█▀  S Y N T H - B O A R D  ░ ANSI x CRT x NEON ░ █▄ █ █ █▀▄  ║";
+    ctxA.fillStyle = 'rgba(0,0,0,.25)';
+    ctxA.fillRect(0,H-48,W,48);
+    ctxA.fillStyle = '#55ffff';
+    ctxA.fillText(banner, scrollX, H-44);
+    ctxA.fillStyle = '#ff55ff';
+    ctxA.fillText(banner, scrollX+2, H-42);
+  }
+
+  function roundRect(ctx, x, y, w, h, r, fill, stroke){
+    if(w<0||h<0) return;
+    if(r> w/2) r = w/2; if(r>h/2) r=h/2;
+    ctx.beginPath();
+    ctx.moveTo(x+r, y);
+    ctx.arcTo(x+w, y, x+w, y+h, r);
+    ctx.arcTo(x+w, y+h, x, y+h, r);
+    ctx.arcTo(x, y+h, x, y, r);
+    ctx.arcTo(x, y, x+w, y, r);
+    ctx.closePath();
+    if(fill) ctx.fill(); if(stroke) ctx.stroke();
+  }
+
+  // Animate
+  let last=0; function loop(t){
+    // Dot heartbeat
+    dotEl.style.opacity = (Math.sin(t*0.01)*0.5+0.5)*0.6+0.2;
+
+    drawPlasma(t);
+    if(mode===0) drawBars(t);
+    else if(mode===1) drawTunnel(t);
+    else drawAscii(t);
+
+    requestAnimationFrame(loop);
+  }
+  requestAnimationFrame(loop);
+
+  // Bass tunnel mode — radial lines + depth pulsing with bass
+  function drawTunnel(t){
+    ctxB.clearRect(0,0,W,H);
+    if(analyser) analyser.getByteFrequencyData(freqArray);
+    const bass = analyser? avg(freqArray, 2, 24)/255 : (Math.sin(t*0.003)*0.5+0.5);
+
+    const cx=W/2, cy=H/2; const rings=18; const spokes=48;
+    for(let r=0;r<rings;r++){
+      const R = (r/(rings-1));
+      const radius = (Math.min(W,H)*0.06 + R*Math.min(W,H)*0.5) * (1 + bass*0.2*Math.sin(t*0.005+r));
+      ctxB.strokeStyle = `hsla(${200 + r*8}, 90%, ${crt?55:65}%, .7)`;
+      ctxB.lineWidth = 1.5;
+      ctxB.beginPath(); ctxB.arc(cx,cy, radius, 0, Math.PI*2); ctxB.stroke();
+    }
+    for(let s=0;s<spokes;s++){
+      const a = s/spokes*Math.PI*2 + t*0.0007;
+      const x = cx + Math.cos(a)*Math.min(W,H)*0.55;
+      const y = cy + Math.sin(a)*Math.min(W,H)*0.55;
+      ctxB.strokeStyle = `hsla(${a*180/Math.PI+220}, 90%, ${crt?55:65}%, .35)`;
+      ctxB.beginPath(); ctxB.moveTo(cx,cy); ctxB.lineTo(x,y); ctxB.stroke();
+    }
+
+    // central pulsing disc
+    ctxB.fillStyle = `hsla(${180+bass*180}, 100%, 60%, .35)`;
+    ctxB.beginPath(); ctxB.arc(cx,cy, 40 + bass*80, 0, Math.PI*2); ctxB.fill();
+  }
+
+  function avg(arr, a, b){ let s=0,c=0; for(let i=a;i<b;i++){ s+=arr[i]; c++; } return s/(c||1); }
+
+  // Fun little UI pulse on mode switch
+  function pulseUI(){
+    statusEl.textContent = modes[mode] + ' MODE ▓▓▓';
+    anime({ targets: '.frame', scale:[1,1.02,1], duration:320, easing:'easeOutSine' });
+  }
+
+  // Initial anime sparkle
+  anime({ targets: '#app header', opacity:[0,1], translateY:[-10,0], duration:600, easing:'easeOutCubic'});
+  anime({ targets: '#app footer', opacity:[0,1], translateY:[10,0], delay:150, duration:600, easing:'easeOutCubic'});
+
+  // Resize observer to keep canvases crisp
+  const ro = new ResizeObserver(resize); ro.observe(document.getElementById('stage'));
+
+  // Friendly banner update
+  setInterval(()=>{
+    const txt = `WELCOME TO SYNTH-BOARD 2.3 — SYSOP: SIZZLEBOP — ${new Date().toLocaleTimeString()} — ANSI HIGH COLOR • DRAG & DROP AUDIO • MIC READY`;
+    tickerText.textContent = txt;
+  }, 3000);
+  </script>
+</body>
+</html>

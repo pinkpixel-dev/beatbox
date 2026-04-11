@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reactive Tunnel Audio Visualizer</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+  <style>
+    :root{
+      --ui-bg: rgba(8,8,12,0.7);
+      --ui-border: rgba(255,255,255,0.12);
+      --ui-text: #e9eefb;
+      --ui-accent: #86e1ff;
+    }
+    html,body{height:100%;}
+    body{margin:0; background:#000; overflow:hidden; font-family:Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, 'Segoe UI Emoji', 'Apple Color Emoji', 'Noto Color Emoji';}
+    canvas{display:block;}
+    .ui{
+      position:fixed; inset:auto 0 0 0; display:flex; gap:.75rem; align-items:center; padding:.75rem 1rem; backdrop-filter: blur(8px) saturate(1.2);
+      background: linear-gradient(180deg, transparent, var(--ui-bg)); border-top:1px solid var(--ui-border); z-index:10;
+      flex-wrap:wrap;
+    }
+    .ui > *{color:var(--ui-text);}
+    .brand{display:flex; align-items:center; gap:.5rem; font-weight:800; letter-spacing:.02em; text-transform:uppercase; font-size:.85rem; opacity:.9}
+    .brand .dot{width:.6rem; height:.6rem; border-radius:50%; background:var(--ui-accent); box-shadow:0 0 .6rem var(--ui-accent)}
+    .btn{
+      appearance:none; border:1px solid var(--ui-border); background:rgba(255,255,255,0.06); color:var(--ui-text); padding:.55rem .8rem; border-radius:.6rem; cursor:pointer; font-weight:600; font-size:.85rem;
+      transition: transform .06s ease, background .2s ease;
+    }
+    .btn:hover{background:rgba(255,255,255,0.12)}
+    .btn:active{transform:translateY(1px)}
+    .file{position:relative; overflow:hidden}
+    .file input{position:absolute; inset:0; opacity:0; cursor:pointer}
+    .meter{display:flex; align-items:center; gap:.5rem; --a:0}
+    .bar{width:6px; height:20px; background:linear-gradient(#8af,#fff); border-radius:6px; box-shadow:0 0 .6rem rgba(180,220,255,.8); transform:scaleY(var(--a)); transform-origin:bottom; transition:transform .08s linear}
+    .spacer{flex:1}
+    .small{font-size:.8rem; opacity:.75}
+    .toggle{display:inline-flex; align-items:center; gap:.45rem; font-size:.85rem}
+    .toggle input{accent-color:#9cf}
+  </style>
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <!-- UI -->
+  <div class="ui">
+    <div class="brand"><span class="dot"></span> Reactive Tunnel</div>
+
+    <label class="btn file">Upload Audio<input id="file" type="file" accept="audio/*"></label>
+    <button id="play" class="btn" disabled>Play</button>
+    <button id="pause" class="btn" disabled>Pause</button>
+
+    <div class="toggle"><input id="autoShape" type="checkbox" checked> <label for="autoShape">Auto shape shift</label></div>
+    <div class="toggle"><input id="autoColor" type="checkbox" checked> <label for="autoColor">Auto color shift</label></div>
+
+    <div class="spacer"></div>
+    <div class="meter small">Level
+      <div class="bar" id="m1"></div>
+      <div class="bar" id="m2"></div>
+      <div class="bar" id="m3"></div>
+    </div>
+  </div>
+
+  <!-- Hidden audio element to satisfy autoplay policies and allow scrubbing -->
+  <audio id="audio" crossorigin="anonymous"></audio>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    // ===== Three.js basics =====
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.Fog(0x000000, 1, 45);
+
+    const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.1, 200);
+    camera.position.z = 6;
+
+    const renderer = new THREE.WebGLRenderer({ antialias:true, alpha:true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    // Post FX
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.2, 0.4, 0.85);
+    bloom.threshold = 0.35; bloom.strength = 1.25; bloom.radius = 0.7; 
+    composer.addPass(bloom);
+
+    // ===== Shaders (morphable tunnel + hue rotation) =====
+    const vertexShader = /*glsl*/`
+      uniform float uTime;         
+      uniform float uRadius;       
+      uniform float uSquareness;   // 0 = circle, 1 = rounded-square
+
+      varying vec3 v_worldPosition;
+      varying vec3 v_worldNormal;
+      varying vec3 v_viewDirection;
+
+      void main(){
+        // Major direction on circle
+        vec2 dir = normalize(position.xy);
+        vec3 circleMajorPos = vec3(dir * uRadius, 0.0);
+        vec3 minor = position - circleMajorPos; // local tube displacement
+
+        // Square-ish mapping (L-infinity norm direction)
+        float maxc = max(abs(dir.x), abs(dir.y));
+        vec2 squareDir = dir / maxc; 
+        vec3 squareMajorPos = vec3(squareDir * uRadius, 0.0);
+
+        vec3 majorPos = mix(circleMajorPos, squareMajorPos, uSquareness);
+
+        // Normals: circle normal ~ dir, square normal axis-aligned
+        vec3 nCircle = normalize(vec3(dir, 0.0));
+        vec3 nSquare = (maxc==abs(dir.x)) ? vec3(sign(dir.x),0.0,0.0) : vec3(0.0,sign(dir.y),0.0);
+        vec3 n = normalize(mix(nCircle, nSquare, uSquareness));
+
+        vec3 finalPos = majorPos + minor;
+        vec4 worldPosition = modelMatrix * vec4(finalPos, 1.0);
+
+        v_worldPosition = worldPosition.xyz;
+        v_worldNormal = normalize(mat3(modelMatrix) * n);
+        v_viewDirection = cameraPosition - worldPosition.xyz;
+
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+      }
+    `;
+
+    const fragmentShader = /*glsl*/`
+      varying vec3 v_worldPosition;
+      varying vec3 v_worldNormal;
+      varying vec3 v_viewDirection;
+      
+      uniform float uTime;
+      uniform float uFresnelPower;
+      uniform float uIorR;
+      uniform float uIorG;
+      uniform float uIorB;
+      uniform float uHueShift;  // radians
+      uniform float uAudio;     // 0..1 overall level
+      uniform float uSpark;     // transient hits 0..1
+
+      // Hue rotation matrix from https://en.wikipedia.org/wiki/Hue#Rodrigues'_rotation_formula
+      mat3 hueRotate(float a){
+        float c = cos(a), s = sin(a);
+        // precomputed constants for RGB <-> YIQ-like rotation
+        return mat3(
+          0.213+0.787*c-0.213*s, 0.715-0.715*c-0.715*s, 0.072-0.072*c+0.928*s,
+          0.213-0.213*c+0.143*s, 0.715+0.285*c+0.140*s, 0.072-0.072*c-0.283*s,
+          0.213-0.213*c-0.787*s, 0.715-0.715*c+0.715*s, 0.072+0.928*c+0.072*s
+        );
+      }
+
+      vec3 env(vec3 dir){
+        dir = normalize(dir);
+        float p = 8.0;
+        float t = uTime * 0.12;
+        vec3 c = vec3(
+          sin(dir.x*p + t)*sin(dir.y*p + t)*.5+.5,
+          cos(dir.y*p + t)*sin(dir.z*p + t)*.5+.5,
+          sin(dir.z*p + t)*cos(dir.x*p + t)*.5+.5
+        );
+        return pow(c, vec3(2.0));
+      }
+
+      void main(){
+        vec3 V = normalize(v_viewDirection);
+        vec3 N = normalize(v_worldNormal);
+
+        float fresnel = 1.0 - abs(dot(V,N));
+        fresnel = pow(fresnel, uFresnelPower);
+
+        vec3 R = reflect(-V, N);
+        vec3 Cref = env(R);
+        
+        vec3 T_r = refract(-V, N, 1.0/uIorR);
+        vec3 T_g = refract(-V, N, 1.0/uIorG);
+        vec3 T_b = refract(-V, N, 1.0/uIorB);
+        vec3 Crefr = vec3(env(T_r).r, env(T_g).g, env(T_b).b);
+
+        vec3 col = mix(Crefr, Cref, fresnel);
+
+        // Flowing bands along Z with audio reactive sparkles
+        float lineFreq = 12.0 + 24.0 * uAudio;
+        float speed = 1.4 + 2.0 * uAudio;
+        float t = fract(v_worldPosition.z*0.12*lineFreq - uTime*speed);
+        float glow = smoothstep(0.0, 0.06, t) - smoothstep(0.06, 0.12, t);
+        col += vec3(0.9,1.0,1.0) * glow * (1.2 + 1.8*uAudio);
+
+        // Faster micro-lines
+        float t2 = fract(v_worldPosition.z*0.22*lineFreq - uTime*speed*3.0);
+        float g2 = smoothstep(0.0, 0.02, t2) - smoothstep(0.02, 0.04, t2);
+        col += vec3(1.0,0.8,1.0) * g2 * (0.8 + 2.2*uSpark);
+
+        // Apply hue rotation & subtle saturation lift with audio
+        col = hueRotate(uHueShift) * col;
+        col = mix(col, normalize(col+1e-5), 0.1 + 0.35*uAudio);
+
+        gl_FragColor = vec4(col, mix(0.7, 1.0, fresnel));
+      }
+    `;
+
+    // ===== Materials & Meshes =====
+    const uniforms = {
+      uTime: { value: 0 },
+      uFresnelPower: { value: 2.6 },
+      uIorR: { value: 1.16 },
+      uIorG: { value: 1.20 },
+      uIorB: { value: 1.23 },
+      uRadius: { value: 4.8 },
+      uSquareness: { value: 0.0 },
+      uHueShift: { value: 0.0 },
+      uAudio: { value: 0.0 },
+      uSpark: { value: 0.0 }
+    };
+
+    const material = new THREE.ShaderMaterial({
+      vertexShader, fragmentShader, uniforms,
+      transparent:true, side:THREE.DoubleSide
+    });
+
+    const tunnelGroup = new THREE.Group();
+    scene.add(tunnelGroup);
+
+    const FRAME_COUNT = 46;
+    const SPACING = 2.1;
+    const TUBE_RADIUS = 0.16;
+    let frameGeo; // Declare frameGeo here
+
+    function rebuildTunnel(){
+      tunnelGroup.clear();
+      // Use the current uniform value for radius when creating geometry
+      // This ensures that remeshing uses the current size.
+      frameGeo = new THREE.TorusGeometry( uniforms.uRadius.value, TUBE_RADIUS, 24, 128 ); 
+
+      for(let i=0;i<FRAME_COUNT;i++){
+        const mesh = new THREE.Mesh(frameGeo, material);
+        mesh.position.z = -i*SPACING;
+        mesh.rotation.z = (i%2? 0.0 : Math.PI*0.25);
+        tunnelGroup.add(mesh);
+      }
+    }
+
+    rebuildTunnel();
+
+    // ===== Resize & input parallax =====
+    const mouse = new THREE.Vector2();
+    addEventListener('mousemove', e=>{
+      mouse.x = (e.clientX/innerWidth)*2-1;
+      mouse.y = -(e.clientY/innerHeight)*2+1;
+    });
+    addEventListener('resize', ()=>{
+      camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight);
+    });
+
+    // ===== Web Audio & UI Refs (FIX: Moved Meter DOM lookups up here) =====
+    const audioEl = document.getElementById('audio');
+    const fileInput = document.getElementById('file');
+    const playBtn = document.getElementById('play');
+    const pauseBtn = document.getElementById('pause');
+    const autoShape = document.getElementById('autoShape');
+    const autoColor = document.getElementById('autoColor');
+    
+    // DOM refs for meters
+    const m1 = document.getElementById('m1');
+    const m2 = document.getElementById('m2');
+    const m3 = document.getElementById('m3');
+
+
+    let ctx, src, analyser, data, freq32, levels = {bass:0, mid:0, treble:0, overall:0};
+    let beat = {env:0, last:0};
+
+    function setupAudio(){
+      if(ctx) return;
+      ctx = new (window.AudioContext || window.webkitAudioContext)();
+      analyser = ctx.createAnalyser();
+      analyser.fftSize = 2048; // gives 1024 bins
+      analyser.smoothingTimeConstant = 0.75;
+      data = new Uint8Array(analyser.frequencyBinCount);
+      freq32 = new Float32Array(analyser.frequencyBinCount);
+    }
+
+    function connectMedia() {
+      if(!ctx) setupAudio();
+      if(src) src.disconnect();
+      src = ctx.createMediaElementSource(audioEl);
+      src.connect(analyser); analyser.connect(ctx.destination);
+    }
+
+    fileInput.addEventListener('change', async (e)=>{
+      const f = e.target.files?.[0];
+      if(!f) return;
+      const url = URL.createObjectURL(f);
+      audioEl.src = url;
+      audioEl.load();
+      setupAudio();
+      connectMedia();
+      playBtn.disabled = false; pauseBtn.disabled = false;
+      await ctx.resume();
+      await audioEl.play().catch(()=>{}); // will play on user gesture in most browsers
+    });
+
+    playBtn.addEventListener('click', async ()=>{ if(!ctx) setupAudio(); await ctx.resume(); audioEl.play(); });
+    pauseBtn.addEventListener('click', ()=> audioEl.pause());
+
+    // ===== Utility: compute bands =====
+    function computeLevels(){
+      analyser.getByteFrequencyData(data);
+      const n = data.length;
+      // indices for ~bass (<200Hz), mid (200-2000Hz), treble (>2kHz) approx mapping bins->Hz
+      const nyquist = ctx.sampleRate/2;
+      function binAt(hz){ return Math.max(1, Math.min(n-1, Math.round(hz/nyquist*n))); }
+      // The frequency bins are mapped to approximate ranges based on a 44.1kHz sample rate typical for web audio (22050Hz Nyquist)
+      const b0=0, b1=binAt(200), m1_idx=binAt(2000), t1=n-1;
+
+      let sum=(a,b)=>{let s=0; for(let i=a;i<b;i++) s+=data[i]; return s/(b-a); };
+      const bass = sum(b0,b1)/255;
+      const mid  = sum(b1,m1_idx)/255;
+      const treb = sum(m1_idx,t1)/255;
+      const overall = (bass*1.2 + mid + treb*0.8)/3.0;
+
+      // beat env detector on bass
+      const decay = 0.88; // smooth fall
+      beat.env = Math.max(bass, beat.env*decay);
+      const spark = Math.max(0, bass - beat.last*1.05);
+      beat.last = beat.env;
+
+      levels = {bass, mid, treble:treb, overall};
+      uniforms.uAudio.value = overall;
+      uniforms.uSpark.value = THREE.MathUtils.clamp(spark*4.0, 0, 1);
+
+      // meters
+      // Check if meters are available before setting properties
+      if(m1 && m2 && m3) { 
+        m1.style.setProperty('--a', (bass*1.4).toFixed(3));
+        m2.style.setProperty('--a', (mid*1.4).toFixed(3));
+        m3.style.setProperty('--a', (treb*1.4).toFixed(3));
+      }
+    }
+
+    // ===== Shape/color logic =====
+    let hue = 0; // radians
+    let targetSquareness = 0.0;
+
+    function updateShapeAndColor(dt){
+      // Parallax & flow speed respond to audio
+      const a = levels.overall;
+      const bass = levels.bass;
+      const mid = levels.mid;
+      const treb = levels.treble;
+
+      // Camera sway
+      camera.rotation.y = THREE.MathUtils.lerp(camera.rotation.y, -mouse.x*0.18, dt*2.5);
+      camera.rotation.x = THREE.MathUtils.lerp(camera.rotation.x, -mouse.y*0.12, dt*2.5);
+
+      // Tunnel forward motion (faster with energy)
+      const speed = 7.5 + a*16.0;
+      tunnelGroup.position.z += speed * dt;
+      const totalLen = FRAME_COUNT * SPACING;
+      for(let i=0;i<tunnelGroup.children.length;i++){
+        const f = tunnelGroup.children[i];
+        const worldZ = f.position.z + tunnelGroup.position.z;
+        if(worldZ > camera.position.z + SPACING){ f.position.z -= totalLen; }
+        // wobble
+        f.rotation.z = Math.sin(uniforms.uTime.value*0.25 + i*0.1) * (0.15 + a*0.2);
+        const pulse = 1.0 + bass*0.6 + (i%3===0? uniforms.uSpark.value*0.6 : 0);
+        f.scale.setScalar(pulse);
+      }
+
+      // Morph circle <-> square with midrange; punch on beat via spark
+      if(autoShape.checked){
+        // REDUCED multiplier from 1.8 back to 1.2 to give a wider range of shapes
+        targetSquareness = THREE.MathUtils.clamp( mid*1.2 + uniforms.uSpark.value*0.6, 0, 1 );
+      }
+      uniforms.uSquareness.value = THREE.MathUtils.lerp(uniforms.uSquareness.value, targetSquareness, 0.08 + a*0.2);
+
+      // Radius breath with bass
+      uniforms.uRadius.value = THREE.MathUtils.lerp(uniforms.uRadius.value, 4.6 + bass*1.1, 0.12);
+
+      // Color drift: hue follows treble + spark pops
+      if(autoColor.checked){
+        // Retaining the boosted treble multiplier for pronounced color shifts
+        hue += (0.6 + treb*4.0) * dt + uniforms.uSpark.value*0.35;
+      }
+      uniforms.uHueShift.value = hue;
+
+      // Fresnel sass
+      uniforms.uFresnelPower.value = 2.2 + a*1.8;
+
+      // Occasionally remesh for variety on strong beats (swap resolution)
+      if(uniforms.uSpark.value > 0.95 && Math.random() < 0.08){
+        const seg = (Math.random() < 0.5) ? 64 : 128;
+        // Dispose and re-create geometry using the *current* uniform radius value
+        frameGeo.dispose();
+        frameGeo = new THREE.TorusGeometry( uniforms.uRadius.value, TUBE_RADIUS, 24, seg );
+        tunnelGroup.children.forEach((m)=>{ m.geometry = frameGeo; });
+      }
+    }
+
+    // ===== Animate =====
+    const clock = new THREE.Clock();
+    function animate(){
+      requestAnimationFrame(animate);
+      const dt = clock.getDelta();
+      uniforms.uTime.value += dt;
+      if(analyser) computeLevels();
+      updateShapeAndColor(dt);
+      composer.render();
+    }
+    animate();
+
+    // Kick initial subtle motion even before audio
+    uniforms.uAudio.value = 0.02;
+
+  </script>
+</body>
+</html>

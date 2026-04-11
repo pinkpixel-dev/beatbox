@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Swirling Binary Audio Visualizer</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #000;
+      overflow: hidden;
+      height: 100%;
+      width: 100%;
+    }
+    canvas {
+      position: absolute;
+      top: 0;
+      left: 0;
+    }
+    #audioFile {
+        /* Styling for the file input */
+        position: absolute; 
+        z-index: 2; 
+        top: 100px; 
+        left: 50%;
+        transform: translateX(-50%);
+        padding: 10px 20px;
+        border: 2px solid #0ff;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.5);
+        color: #0ff;
+        cursor: pointer;
+        font-family: 'Inter', sans-serif;
+        box-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+    }
+  </style>
+</head>
+<body>
+  <input type="file" id="audioFile" accept="audio/*">
+  <canvas id="c"></canvas>
+  <script>
+    const c = document.getElementById('c');
+    const ctx = c.getContext('2d');
+    
+    // FIX: Changed 'let' to 'var' for these global variables to prevent 
+    // "Identifier 'w' has already been declared" errors upon re-execution.
+    var w = c.width = window.innerWidth;
+    var h = c.height = window.innerHeight;
+    var audioCtx, analyser, source, dataArray;
+    var particles = [];
+    var bubbles = [];
+    var tick = 0;
+
+    // Set font for the spiraling binary text
+    ctx.font = '10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+
+    class Particle {
+      constructor() { this.reset(); }
+      reset() {
+        this.angle = Math.random() * Math.PI * 2;
+        this.radius = 0;
+        this.speed = 4;
+        this.x = this.y = 0;
+      }
+      step(energy) {
+        // --- REACTIVITY CHANGE 1: Tie rotational speed to audio energy ---
+        // Base rotation speed (0.01) + extra speed proportional to energy (up to 0.15)
+        this.angle += 0.01 + energy * 0.15; 
+        
+        // Radius expansion is already reactive, but slightly adjusted the multiplier for stronger effect
+        this.radius += this.speed + energy * 0.4;
+        
+        this.x = this.radius * Math.cos(this.angle);
+        this.y = this.radius * Math.sin(this.angle);
+        
+        // Neon color changes with position and time
+        const hue = (this.x / w * 360 + this.y / h * 360 + tick) % 360;
+        ctx.fillStyle = `hsl(${hue},100%,70%)`;
+        
+        // Draw the spiraling binary digits
+        ctx.fillText(Math.random() < 0.5 ? 0 : 1, w/2 + this.x, h/2 + this.y);
+        
+        if (this.radius > Math.sqrt(w*w + h*h)/2) this.reset();
+      }
+    }
+
+    class Bubble {
+      constructor() { this.reset(); }
+      reset() {
+        this.x = Math.random() * w;
+        this.y = Math.random() * h;
+        this.baseRadius = Math.random() * 30 + 10;
+        this.radius = this.baseRadius;
+        this.alpha = Math.random() * 0.5 + 0.3;
+        this.hue = Math.random() * 360;
+        this.speed = Math.random() * 0.5 + 0.2;
+      }
+      draw(energy) {
+        // --- REACTIVITY CHANGE 2: Tie bubble speed and size to audio energy ---
+        // Vertical speed influenced by audio energy (rises faster on beat)
+        this.y -= this.speed + energy * 3; 
+        
+        // Horizontal wave movement influenced by audio energy
+        this.x += Math.sin(this.y / 30) * (0.5 + energy * 2);
+        
+        // Radius pulses slightly with the audio
+        this.radius = this.baseRadius + energy * 10;
+
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        
+        // Create a strong neon glow effect
+        ctx.shadowBlur = 15;
+        ctx.shadowColor = `hsl(${this.hue}, 100%, 70%)`;
+        ctx.fillStyle = `hsla(${this.hue}, 100%, 80%, ${this.alpha})`;
+        
+        ctx.fill();
+        ctx.shadowBlur = 0; // Reset shadow for next draws
+
+        if (this.y + this.baseRadius < 0) this.reset();
+      }
+    }
+
+    function setupAudio(file) {
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const audio = new Audio(e.target.result);
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        
+        // Tweak Analyser settings for better visual feedback
+        analyser.smoothingTimeConstant = 0.8; 
+        analyser.fftSize = 512; // Increased size for more bins
+        
+        source = audioCtx.createMediaElementSource(audio);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        
+        // Start the audio and visualizer loop
+        audio.play().catch(e => console.error("Audio playback failed:", e));
+        animate();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    document.getElementById('audioFile').addEventListener('change', e => {
+      if (e.target.files[0]) setupAudio(e.target.files[0]);
+    });
+
+    // Ensure the user clicks to start audio context on page load for modern browsers
+    // (This is implicitly handled by the file input listener which triggers setupAudio)
+
+    function animate() {
+      requestAnimationFrame(animate);
+      tick++;
+      
+      // Draw background with high transparency for a subtle trailing effect
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+      ctx.fillRect(0, 0, w, h);
+
+      var avgEnergy = 0; // Changed 'let' to 'var' to match global variable changes
+      if (analyser) {
+        analyser.getByteFrequencyData(dataArray);
+        // Calculate average energy (volume/bass)
+        // We only look at the first half of the frequency bins (lower frequencies = bass/volume)
+        const relevantData = dataArray.slice(0, dataArray.length / 2);
+        avgEnergy = relevantData.reduce((a,b) => a+b, 0) / relevantData.length / 255;
+        
+        // Optional: Apply a minimum threshold to avoid zero movement in quiet parts
+        avgEnergy = Math.max(avgEnergy, 0.05);
+      }
+
+      // Particle creation logic
+      if (particles.length < 150 && Math.random() < 0.4) particles.push(new Particle());
+      particles.forEach(p => p.step(avgEnergy));
+
+      // Bubble creation and drawing logic
+      if (bubbles.length < 50) bubbles.push(new Bubble());
+      bubbles.forEach(b => b.draw(avgEnergy)); // Pass energy to bubbles
+    }
+
+    window.addEventListener('resize', () => {
+      w = c.width = window.innerWidth;
+      h = c.height = window.innerHeight;
+      ctx.font = '10px monospace'; // Reapply font on resize
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+    });
+  </script>
+</body>
+</html>

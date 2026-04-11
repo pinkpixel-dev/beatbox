@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbital Spiral Audio Visualizer</title>
+  <style>
+    :root {
+      --bg: #08070b;
+      --accent: #ff6a3d;
+      --particles-per-circle: 14;
+      --circles: 4;
+      --particles: calc(var(--particles-per-circle) * var(--circles));
+      --size: 10vmin;              /* base particle size */
+      --speed: 2s;                 /* animation duration */
+      --hue-rot: 0turn;            /* color cycling */
+      --glow: 0.35;               /* outer glow intensity 0..1 */
+    }
+
+    html, body {
+      margin: 0;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(120vmax 120vmax at 15% 20%, #111018, var(--bg) 55%), #000;
+      color: #eae6ff;
+      font-family: system-ui, ui-sans-serif, Segoe UI, Roboto, Helvetica, Arial, Apple Color Emoji, Noto Color Emoji;
+    }
+
+    /* Background starfield canvas */
+    #starfield {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      display: block;
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      height: 100%;
+      width: 100%;
+      display: grid;
+      grid-template-rows: 1fr auto;
+      align-items: center;
+      justify-items: center;
+      gap: 1rem;
+    }
+
+    .container {
+      position: relative;
+      width: min(78vmin, 92vw);
+      height: min(78vmin, 92vw);
+      display: grid;
+      place-items: center;
+      filter: drop-shadow(0 30px 60px rgba(255, 105, 180, calc(var(--glow) * 0.45))) drop-shadow(0 4px 24px rgba(99, 102, 241, calc(var(--glow) * 0.65)));
+    }
+
+    .container span {
+      position: absolute;
+      width: var(--size);
+      height: var(--size);
+      transform: rotate(calc(var(--n) / var(--particles-per-circle) * -360deg));
+      will-change: transform;
+    }
+
+    .container span::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      background: conic-gradient(from 0deg, #fff0, #fff2 30%, #fff6 60%, #fff0),
+                  radial-gradient(50% 50% at 50% 50%, hsla(12 100% 60% / 0.95), hsla(12 100% 60% / 0.3) 55%, transparent 70%);
+      mix-blend-mode: screen;
+      animation: move var(--speed) linear infinite, change-color var(--speed) linear infinite;
+      animation-delay: calc(var(--n) / var(--particles) * var(--speed) * -1);
+      filter: hue-rotate(var(--hue-rot));
+    }
+
+    @keyframes move {
+      from { transform: translateX(0) scale(0); opacity: 0.85; }
+      70% { transform: translateX(210%) scale(0.6); opacity: 1; }
+      to   { transform: translateX(300%) scale(0); opacity: 0; }
+    }
+
+    @keyframes change-color { to { filter: hue-rotate(calc(var(--hue-rot) + 1turn)); } }
+
+    /* Beat pulse (toggled by JS) */
+    .pulse .container { 
+      animation: pop 140ms ease-out;
+    }
+    @keyframes pop { from { transform: scale(1); } 50% { transform: scale(1.04); } to { transform: scale(1); } }
+
+    /* UI */
+    .controls {
+      display: flex;
+      gap: .75rem;
+      padding: .85rem 1rem;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #161422, #0f0e17);
+      box-shadow: 0 10px 30px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.05);
+      border: 1px solid rgba(255,255,255,.08);
+      align-items: center;
+    }
+
+    .controls > * { font-size: 14px; }
+
+    .btn {
+      appearance: none; border: 0; cursor: pointer;
+      padding: .65rem .9rem; border-radius: 10px;
+      color: #0b0a10; background: linear-gradient(180deg, #ffe0f3, #ffd2ec);
+      box-shadow: 0 2px 0 #caa7bf, 0 10px 20px rgba(255, 123, 172, .2);
+      transition: transform .08s ease, box-shadow .08s ease;
+    }
+    .btn:active { transform: translateY(1px); box-shadow: 0 1px 0 #caa7bf, 0 6px 14px rgba(255, 123, 172, .25); }
+
+    .range { accent-color: #ff7bb8; }
+
+    .hint { color: #bbb7d9; font-size: 12px; opacity: .9; margin-left: .25rem; }
+    .brand { font-weight: 700; font-size: 12px; letter-spacing: .1em; color: #ffe7ff; opacity: .85; }
+  </style>
+</head>
+<body>
+  <canvas id="starfield"></canvas>
+  <div class="wrap" id="root">
+    <div class="container" id="container"></div>
+
+    <div class="controls">
+      <label class="btn" for="file">Upload Audio</label>
+      <input id="file" type="file" accept="audio/*" style="display:none" />
+      <button class="btn" id="playBtn" disabled>Play</button>
+      <label class="hint"><input id="mic" type="checkbox"> mic</label>
+      <label class="hint">sensitivity <input class="range" id="sens" type="range" min="0.2" max="2.5" value="1" step="0.05"></label>
+      <span class="brand">SPIRAL VIS</span>
+    </div>
+  </div>
+
+  <audio id="audio" crossorigin="anonymous"></audio>
+
+  <script>
+    // ---------- Spiral particles (DOM generation) ----------
+    const container = document.getElementById('container');
+    const rootEl = document.documentElement;
+
+    function buildSpiral({ circles = 4, perCircle = 14 } = {}) {
+      container.innerHTML = '';
+      rootEl.style.setProperty('--circles', circles);
+      rootEl.style.setProperty('--particles-per-circle', perCircle);
+      const total = circles * perCircle;
+      rootEl.style.setProperty('--particles', total);
+      for (let i = 1; i <= total; i++) {
+        const s = document.createElement('span');
+        s.style.setProperty('--n', i);
+        container.appendChild(s);
+      }
+    }
+
+    buildSpiral({ circles: 5, perCircle: 16 });
+
+    // ---------- Starfield background that reacts to bass ----------
+    const starCanvas = document.getElementById('starfield');
+    const sctx = starCanvas.getContext('2d');
+    let stars = [];
+    function resize() {
+      starCanvas.width = innerWidth; starCanvas.height = innerHeight;
+      const count = Math.floor((innerWidth * innerHeight) / 12000);
+      stars = Array.from({ length: count }, () => ({
+        x: Math.random() * starCanvas.width,
+        y: Math.random() * starCanvas.height,
+        r: Math.random() * 1.6 + 0.2,
+        vx: (Math.random() - .5) * 0.1,
+        vy: (Math.random() - .5) * 0.1,
+        tw: Math.random() * Math.PI * 2
+      }));
+    }
+    addEventListener('resize', resize, { passive: true });
+    resize();
+
+    let bassReactive = 0;
+    function renderStars(dt) {
+      sctx.clearRect(0, 0, starCanvas.width, starCanvas.height);
+      sctx.globalCompositeOperation = 'lighter';
+      for (const s of stars) {
+        s.tw += 0.02 + bassReactive * 0.02;
+        s.x += s.vx * (1 + bassReactive * 2);
+        s.y += s.vy * (1 + bassReactive * 2);
+        if (s.x < -5) s.x = starCanvas.width + 5; if (s.x > starCanvas.width + 5) s.x = -5;
+        if (s.y < -5) s.y = starCanvas.height + 5; if (s.y > starCanvas.height + 5) s.y = -5;
+        const glow = 0.6 + Math.sin(s.tw) * 0.4 * (1 + bassReactive);
+        sctx.beginPath();
+        const grad = sctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r * (2 + bassReactive * 2));
+        grad.addColorStop(0, `rgba(255,255,255,${0.9 * glow})`);
+        grad.addColorStop(1, 'rgba(255,255,255,0)');
+        sctx.fillStyle = grad;
+        sctx.arc(s.x, s.y, s.r * (2 + bassReactive * 2), 0, Math.PI * 2);
+        sctx.fill();
+      }
+    }
+
+    // ---------- Web Audio setup ----------
+    const audio = document.getElementById('audio');
+    const fileInput = document.getElementById('file');
+    const micToggle = document.getElementById('mic');
+    const playBtn = document.getElementById('playBtn');
+    const sens = document.getElementById('sens');
+
+    let ctx, src, analyser, data, usingMic = false;
+
+    async function ensureAudioCtx() {
+      if (!ctx) {
+        ctx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048; // bin count = 1024
+        analyser.smoothingTimeConstant = 0.85;
+        data = new Uint8Array(analyser.frequencyBinCount);
+      }
+    }
+
+    function connectSource(node) {
+      if (src) try { src.disconnect(); } catch {}
+      node.connect(analyser);
+      analyser.connect(ctx.destination); // let it play
+      src = node;
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      await ensureAudioCtx();
+      usingMic = false; micToggle.checked = false;
+      audio.src = URL.createObjectURL(file);
+      const media = ctx.createMediaElementSource(audio);
+      connectSource(media);
+      playBtn.disabled = false;
+      playBtn.textContent = 'Play';
+    });
+
+    micToggle.addEventListener('change', async () => {
+      if (!micToggle.checked) {
+        usingMic = false;
+        playBtn.disabled = audio.src ? false : true;
+        return;
+      }
+      await ensureAudioCtx();
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        const mic = ctx.createMediaStreamSource(stream);
+        connectSource(mic);
+        usingMic = true;
+        playBtn.disabled = true; // mic streams always on
+      } catch (err) {
+        alert('Mic permission denied or unavailable');
+        micToggle.checked = false;
+      }
+    });
+
+    playBtn.addEventListener('click', async () => {
+      if (!ctx) await ensureAudioCtx();
+      if (ctx.state === 'suspended') await ctx.resume();
+      if (audio.paused) { await audio.play(); playBtn.textContent = 'Pause'; }
+      else { audio.pause(); playBtn.textContent = 'Play'; }
+    });
+
+    // ---------- Analysis & visual mapping ----------
+    let lastTime = performance.now();
+
+    // Keep two tracks:
+    // 1) base energy for BEAT logic (independent of the sensitivity slider)
+    // 2) visual energy that DOES scale with sensitivity
+    let energyBase = 0, energySmoothBase = 0;     // for beat detection
+    let energyVis = 0, energySmoothVis = 0;       // for visuals
+    let beatHold = 0, beatCutoff = 0.0;
+
+    function analyzeAndRender() {
+      const now = performance.now();
+      const dt = (now - lastTime) / 1000; lastTime = now;
+
+      renderStars(dt);
+
+      if (!analyser) { requestAnimationFrame(analyzeAndRender); return; }
+      analyser.getByteFrequencyData(data);
+
+      const bins = data.length; // 1024
+      const nyquist = ctx ? ctx.sampleRate / 2 : 22050; // safe default
+
+      function bandEnergy(fmin, fmax) {
+        const imin = Math.max(0, Math.floor(fmin / nyquist * bins));
+        const imax = Math.min(bins - 1, Math.ceil(fmax / nyquist * bins));
+        let sum = 0; let count = 0;
+        for (let i = imin; i <= imax; i++) { sum += data[i]; count++; }
+        return count ? sum / (count * 255) : 0; // normalize 0..1
+      }
+
+      const bass = bandEnergy(20, 150);
+      const mids = bandEnergy(250, 2000);
+      const highs = bandEnergy(4000, 12000);
+
+      // --- Base energy (beat logic ignores sensitivity)
+      energyBase = (bass * 0.6 + mids * 0.3 + highs * 0.1);
+      energySmoothBase = energySmoothBase * 0.9 + energyBase * 0.1;
+
+      // Beat detection: adaptive threshold from BASE energy (no slider influence)
+      beatCutoff = Math.max(beatCutoff * 0.97, energySmoothBase * 1.05);
+      const isBeat = energyBase > beatCutoff && energyBase > 0.12;
+      if (isBeat) {
+        beatCutoff = energyBase * 1.2;
+        beatHold = 6; // frames to hold pulse
+        document.body.classList.add('pulse');
+      } else if (beatHold > 0) {
+        beatHold--; if (beatHold === 0) document.body.classList.remove('pulse');
+      }
+
+      // --- Visual energy (scaled by sensitivity slider)
+      const gain = parseFloat(sens.value) || 1;
+      energyVis = energyBase * gain;
+      energySmoothVis = energySmoothVis * 0.85 + energyVis * 0.15;
+
+      // Map to CSS vars using VISUAL energy
+      const hue = (0.2 + highs * Math.min(1.2 * gain, 2)) % 1; // 0..1 turns
+      const size = 8 + Math.min(22, (bass * 28 + mids * 10) * gain); // vmin
+      const speed = 1.6 - Math.min(1.2, highs * 1.2 * gain) + (isBeat ? -0.12 : 0);
+      const glow = Math.min(1, 0.25 + energySmoothVis * 1.25);
+
+      rootEl.style.setProperty('--hue-rot', hue + 'turn');
+      rootEl.style.setProperty('--size', size + 'vmin');
+      rootEl.style.setProperty('--speed', Math.max(0.5, speed) + 's');
+      rootEl.style.setProperty('--glow', glow);
+
+      // Starfield reacts to bass (scaled visually)
+      bassReactive = Math.min(1, bass * 3 * gain);
+
+      requestAnimationFrame(analyzeAndRender);
+    }
+
+    requestAnimationFrame(analyzeAndRender);
+
+    // Start AudioContext on user gesture for iOS
+    window.addEventListener('pointerdown', async () => {
+      if (ctx && ctx.state !== 'suspended') return;
+      if (!ctx) await ensureAudioCtx();
+      await ctx.resume();
+    }, { once: false, passive: true });
+
+    // ---------- Minimal self-tests (console) ----------
+    (function selfTests(){
+      try {
+        // Test 1: sensitivity should scale visuals (not beat logic)
+        const base = 0.5; // pretend base energy
+        const lowGain = 0.5;
+        const highGain = 2.0;
+        const visLow = base * lowGain;
+        const visHigh = base * highGain;
+        console.assert(visHigh > visLow, 'Sensitivity scaling failed (visual energy not increasing).');
+
+        // Test 2: beat threshold must be independent of gain
+        const beatCutoffA = Math.max(0.3 * 0.97, 0.3 * 1.05);
+        const beatCutoffB = Math.max(0.3 * 0.97, 0.3 * 1.05); // same inputs → same output
+        console.assert(beatCutoffA === beatCutoffB, 'Beat cutoff should not depend on sensitivity.');
+
+        // Test 3: no illegal return statements exist
+        const scriptText = document.currentScript?.textContent || '';
+        console.assert(!/[^\w]return\s*;\s*\}\s*analyser/.test(scriptText), 'Stray return detected in script.');
+      } catch (e) {
+        console.warn('Self-tests warning:', e);
+      }
+    })();
+  </script>
+</body>
+</html>

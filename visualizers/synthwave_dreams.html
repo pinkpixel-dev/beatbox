@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Synthwave Dreams Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: #000;
+            font-family: 'Courier New', monospace;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            text-align: center;
+        }
+        
+        #uploadBtn {
+            padding: 15px 35px;
+            font-size: 18px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ff006e 0%, #8338ec 50%, #3a86ff 100%);
+            color: #fff;
+            border: 3px solid #00f5ff;
+            border-radius: 5px;
+            box-shadow: 0 0 20px #00f5ff, 0 0 40px #ff006e;
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 3px;
+            text-shadow: 0 0 10px #00f5ff;
+        }
+        
+        #uploadBtn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 30px #00f5ff, 0 0 60px #ff006e, 0 0 80px #8338ec;
+            border-color: #ff006e;
+        }
+        
+        #uploadBtn:active {
+            transform: translateY(-1px);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        #info {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #00f5ff;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 12px 25px;
+            border-radius: 5px;
+            font-size: 16px;
+            border: 2px solid #00f5ff;
+            text-align: center;
+            box-shadow: 0 0 20px rgba(0, 245, 255, 0.5);
+            text-shadow: 0 0 10px #00f5ff;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div id="controls">
+        <button id="uploadBtn">★ Load Track ★</button>
+        <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    
+    <div id="info">Enter the synthwave dreamscape 🌌</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        // Neon color palette
+        const neonColors = {
+            pink: '#ff006e',
+            purple: '#8338ec',
+            blue: '#3a86ff',
+            cyan: '#00f5ff',
+            yellow: '#ffbe0b',
+            magenta: '#fb5607'
+        };
+        
+        // Pixel star class
+        class PixelStar {
+            constructor() {
+                this.reset();
+                this.y = Math.random() * canvas.height * 0.4; // Start in upper portion
+            }
+            
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = -10;
+                this.z = Math.random() * 3 + 1;
+                this.size = Math.floor(Math.random() * 3) + 2;
+                this.speed = 0.5 + Math.random() * 1;
+                this.twinklePhase = Math.random() * Math.PI * 2;
+                this.twinkleSpeed = 0.05 + Math.random() * 0.05;
+                this.color = Math.random() > 0.5 ? neonColors.cyan : neonColors.blue;
+            }
+            
+            update(audioLevel) {
+                this.y += this.speed * (1 + audioLevel * 2);
+                this.twinklePhase += this.twinkleSpeed;
+                
+                if (this.y > canvas.height * 0.5) {
+                    this.reset();
+                }
+            }
+            
+            draw() {
+                const brightness = 0.5 + Math.sin(this.twinklePhase) * 0.5;
+                ctx.globalAlpha = brightness;
+                ctx.fillStyle = this.color;
+                
+                // Pixel-perfect star
+                const pixelSize = this.size;
+                ctx.fillRect(Math.floor(this.x), Math.floor(this.y), pixelSize, pixelSize);
+                
+                // Add cross glow for larger stars
+                if (this.size > 2) {
+                    ctx.fillRect(Math.floor(this.x - pixelSize), Math.floor(this.y), pixelSize, pixelSize);
+                    ctx.fillRect(Math.floor(this.x + pixelSize), Math.floor(this.y), pixelSize, pixelSize);
+                    ctx.fillRect(Math.floor(this.x), Math.floor(this.y - pixelSize), pixelSize, pixelSize);
+                    ctx.fillRect(Math.floor(this.x), Math.floor(this.y + pixelSize), pixelSize, pixelSize);
+                }
+                
+                ctx.globalAlpha = 1;
+            }
+        }
+        
+        // Shooting star class
+        class ShootingStar {
+            constructor() {
+                this.active = false;
+            }
+            
+            spawn() {
+                this.active = true;
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height * 0.3;
+                this.speed = 8 + Math.random() * 4;
+                this.length = 40 + Math.random() * 30;
+                this.angle = Math.PI / 4 + (Math.random() - 0.5) * 0.3;
+                this.life = 1;
+                this.color = [neonColors.cyan, neonColors.pink, neonColors.yellow][Math.floor(Math.random() * 3)];
+            }
+            
+            update() {
+                if (!this.active) return;
+                
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed;
+                this.life -= 0.02;
+                
+                if (this.life <= 0 || this.x > canvas.width || this.y > canvas.height) {
+                    this.active = false;
+                }
+            }
+            
+            draw() {
+                if (!this.active) return;
+                
+                ctx.globalAlpha = this.life;
+                ctx.strokeStyle = this.color;
+                ctx.lineWidth = 3;
+                ctx.shadowColor = this.color;
+                ctx.shadowBlur = 20;
+                
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(
+                    this.x - Math.cos(this.angle) * this.length,
+                    this.y - Math.sin(this.angle) * this.length
+                );
+                ctx.stroke();
+                
+                ctx.shadowBlur = 0;
+                ctx.globalAlpha = 1;
+            }
+        }
+        
+        // Neon sun class
+        class NeonSun {
+            constructor() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height * 0.35;
+                this.radius = 80;
+                this.pulsePhase = 0;
+            }
+            
+            draw(audioLevel) {
+                this.pulsePhase += 0.05;
+                const pulse = 1 + Math.sin(this.pulsePhase) * 0.1 + audioLevel * 0.3;
+                const currentRadius = this.radius * pulse;
+                
+                // Glow layers
+                const gradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, currentRadius * 2);
+                gradient.addColorStop(0, neonColors.yellow + '80');
+                gradient.addColorStop(0.3, neonColors.magenta + '40');
+                gradient.addColorStop(0.6, neonColors.purple + '20');
+                gradient.addColorStop(1, 'transparent');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(this.x - currentRadius * 2, this.y - currentRadius * 2, currentRadius * 4, currentRadius * 4);
+                
+                // Main sun circle with stripes
+                for (let i = 0; i < 12; i++) {
+                    ctx.strokeStyle = i % 2 === 0 ? neonColors.pink : neonColors.yellow;
+                    ctx.lineWidth = 4;
+                    ctx.shadowColor = ctx.strokeStyle;
+                    ctx.shadowBlur = 15;
+                    
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, currentRadius - i * 6, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        // Retro grid floor
+        function drawRetroGrid(audioData) {
+            const gridY = canvas.height * 0.5;
+            const vanishingPointY = canvas.height * 0.35;
+            const gridLines = 20;
+            const audioScale = audioData ? (audioData.reduce((a, b) => a + b) / audioData.length / 256) : 0;
+            
+            ctx.save();
+            
+            // Perspective lines
+            for (let i = 0; i < gridLines; i++) {
+                const progress = i / gridLines;
+                const y = gridY + (canvas.height - gridY) * progress;
+                const alpha = 0.3 + progress * 0.5 + audioScale * 0.3;
+                
+                // Horizontal lines
+                ctx.strokeStyle = neonColors.cyan;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = alpha;
+                ctx.shadowColor = neonColors.cyan;
+                ctx.shadowBlur = 10 + audioScale * 20;
+                
+                ctx.beginPath();
+                const leftX = canvas.width * 0.5 - (canvas.width * 0.4) * (1 - progress);
+                const rightX = canvas.width * 0.5 + (canvas.width * 0.4) * (1 - progress);
+                ctx.moveTo(leftX, y);
+                ctx.lineTo(rightX, y);
+                ctx.stroke();
+            }
+            
+            // Vertical lines
+            for (let i = -10; i <= 10; i++) {
+                if (i === 0) continue;
+                const xOffset = i * (canvas.width / 20);
+                
+                ctx.strokeStyle = neonColors.purple;
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 0.4 + audioScale * 0.3;
+                ctx.shadowColor = neonColors.purple;
+                ctx.shadowBlur = 10 + audioScale * 20;
+                
+                ctx.beginPath();
+                ctx.moveTo(canvas.width / 2 + xOffset * 0.3, vanishingPointY);
+                ctx.lineTo(canvas.width / 2 + xOffset, canvas.height);
+                ctx.stroke();
+            }
+            
+            ctx.shadowBlur = 0;
+            ctx.restore();
+        }
+        
+        // Frequency bars with neon glow
+        function drawFrequencyBars(audioData) {
+            if (!audioData) return;
+            
+            const barWidth = canvas.width / audioData.length;
+            const barY = canvas.height * 0.48;
+            
+            for (let i = 0; i < audioData.length; i++) {
+                const barHeight = (audioData[i] / 256) * 200;
+                const x = i * barWidth;
+                
+                // Color cycling through neon palette
+                const colorIndex = Math.floor((i / audioData.length) * 5);
+                const colors = [neonColors.pink, neonColors.purple, neonColors.blue, neonColors.cyan, neonColors.yellow];
+                const color = colors[colorIndex];
+                
+                // Glow effect
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 20;
+                
+                // Gradient bar
+                const gradient = ctx.createLinearGradient(x, barY, x, barY - barHeight);
+                gradient.addColorStop(0, color + 'FF');
+                gradient.addColorStop(1, color + '00');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(x, barY, barWidth - 2, -barHeight);
+            }
+            
+            ctx.shadowBlur = 0;
+        }
+        
+        // Create objects
+        const stars = [];
+        for (let i = 0; i < 200; i++) {
+            stars.push(new PixelStar());
+        }
+        
+        const shootingStars = [];
+        for (let i = 0; i < 3; i++) {
+            shootingStars.push(new ShootingStar());
+        }
+        
+        const sun = new NeonSun();
+        
+        // Audio setup
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let audioSource;
+        let isPlaying = false;
+        
+        function setupAudio(audioBuffer) {
+            if (audioContext) {
+                audioContext.close();
+            }
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 256;
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+            
+            audioSource = audioContext.createBufferSource();
+            audioSource.buffer = audioBuffer;
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+            audioSource.loop = true;
+            audioSource.start(0);
+            isPlaying = true;
+            
+            document.getElementById('info').textContent = '★ Riding the synthwave ★';
+        }
+        
+        // File upload
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const arrayBuffer = e.target.result;
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    ctx.decodeAudioData(arrayBuffer, setupAudio);
+                };
+                reader.readAsArrayBuffer(file);
+                document.getElementById('info').textContent = 'Loading transmission...';
+            }
+        });
+        
+        // Animation loop
+        let frameCount = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            frameCount++;
+            
+            // Gradient background (space)
+            const bgGradient = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGradient.addColorStop(0, '#000000');
+            bgGradient.addColorStop(0.4, '#0a0a2e');
+            bgGradient.addColorStop(0.6, '#16003b');
+            bgGradient.addColorStop(1, '#000000');
+            ctx.fillStyle = bgGradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            let avgFrequency = 0;
+            let bassLevel = 0;
+            
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                avgFrequency = dataArray.reduce((a, b) => a + b) / dataArray.length / 256;
+                bassLevel = dataArray.slice(0, 10).reduce((a, b) => a + b) / 10 / 256;
+                
+                // Spawn shooting stars on beats
+                if (bassLevel > 0.7 && Math.random() > 0.9) {
+                    const inactiveStar = shootingStars.find(s => !s.active);
+                    if (inactiveStar) inactiveStar.spawn();
+                }
+            }
+            
+            // Draw stars
+            stars.forEach(star => {
+                star.update(avgFrequency);
+                star.draw();
+            });
+            
+            // Draw shooting stars
+            shootingStars.forEach(star => {
+                star.update();
+                star.draw();
+            });
+            
+            // Draw neon sun
+            sun.draw(bassLevel);
+            
+            // Draw frequency bars
+            if (dataArray) {
+                drawFrequencyBars(dataArray);
+            }
+            
+            // Draw retro grid floor
+            drawRetroGrid(dataArray);
+            
+            // Scanline effect
+            if (frameCount % 2 === 0) {
+                ctx.fillStyle = 'rgba(0, 245, 255, 0.03)';
+                ctx.fillRect(0, (frameCount / 2) % canvas.height, canvas.width, 2);
+            }
+        }
+        
+        // Handle resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            sun.x = canvas.width / 2;
+            sun.y = canvas.height * 0.35;
+        });
+        
+        animate();
+    </script>
+</body>
+</html>
+

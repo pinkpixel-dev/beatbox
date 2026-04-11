@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Metallic Candy Level Meter</title>
+  <style>
+    :root{
+      --bg1: #0a0014; /* deep space plum */
+      --bg2: #130027; /* cosmic grape */
+      --ui: rgba(255,255,255,0.12);
+      --ui-strong: rgba(255,255,255,0.22);
+      --text: #f7eaff;
+      --accent: #ff77e1;
+      --glow: 0 0 12px rgba(255, 0, 200, 0.35), 0 0 28px rgba(0, 160, 255, 0.25);
+    }
+    html, body{
+      height: 100%;
+      margin: 0;
+      background: radial-gradient(1200px 800px at 70% 20%, #1a0037 0%, rgba(26,0,55,0.2) 40%, transparent 55%),
+                  radial-gradient(1000px 700px at 20% 80%, #00283a 0%, rgba(0,40,58,0.15) 45%, transparent 60%),
+                  linear-gradient(180deg, var(--bg1), var(--bg2));
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji";
+      overflow: hidden;
+    }
+    .wrap{
+      position: relative;
+      display: grid;
+      grid-template-rows: auto 1fr auto;
+      height: 100%;
+    }
+    header{
+      display:flex; align-items:center; gap:.75rem; padding: .9rem 1.1rem; margin-top:90px; backdrop-filter: blur(6px);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border-bottom: 1px solid var(--ui);
+      box-shadow: var(--glow);
+    }
+    .logo{
+      width: 28px; height: 28px; border-radius: 9px;
+      background: conic-gradient(from 0deg, #ff0059, #ff8a00, #ffee00, #21ff00, #00ffc8, #0090ff, #b400ff, #ff0059);
+      filter: drop-shadow(0 0 10px rgba(255,0,180,.35)) drop-shadow(0 0 24px rgba(0,160,255,.25));
+    }
+    h1{ font-size: 1rem; letter-spacing: .06em; margin: 0; font-weight: 700; text-transform: uppercase; opacity: .95; }
+
+    .controls{
+      display:flex; flex-wrap: wrap; gap:.6rem; align-items:center; margin-left:auto;
+    }
+    .btn, label.btn{
+      display:inline-flex; align-items:center; gap:.5rem; padding:.55rem .8rem; border-radius: 14px;
+      border: 1px solid var(--ui);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.03));
+      color: var(--text); cursor:pointer; user-select:none; transition: .18s ease; font-weight: 600; font-size: .95rem;
+    }
+    .btn:hover{ border-color: var(--ui-strong); transform: translateY(-1px); }
+    .btn.primary{ border-color: rgba(255,119,225,.45); box-shadow: 0 0 0 3px rgba(255,119,225,.12), var(--glow); }
+    input[type="file"]{ display:none; }
+    .slider{ appearance:none; height: 8px; border-radius: 999px; outline:none; cursor:pointer; width: 160px;
+      background: linear-gradient(90deg, #ff3cac, #784ba0, #2b86c5); border: 1px solid var(--ui);
+    }
+    .slider::-webkit-slider-thumb{ appearance:none; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow: var(--glow); }
+
+    main{ position: relative; }
+    canvas{ width: 100vw; height: calc(100vh - 170px); display:block; }
+
+    /* Candy sparkles layer */
+    .sparkles{ pointer-events:none; position:absolute; inset:0; overflow:hidden; }
+    .sparkles span{
+      position:absolute; width:6px; height:6px; border-radius:50%;
+      background: radial-gradient(circle, #fff, rgba(255,255,255,0.8) 60%, rgba(255,255,255,0));
+      filter: drop-shadow(0 0 6px rgba(255,255,255,.6)) drop-shadow(0 0 14px rgba(255,0,220,.35));
+      animation: float 12s linear infinite;
+    }
+    @keyframes float{ from{ transform: translateY(10vh) translateX(0);} to{ transform: translateY(-110vh) translateX(8vw);} }
+
+    footer{
+      display:flex; align-items:center; justify-content:space-between; gap:1rem; padding: .85rem 1.1rem;
+      background: linear-gradient(0deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      border-top: 1px solid var(--ui);
+    }
+    .meter-legend{ font-size:.85rem; opacity:.85; }
+    .hint{ opacity:.7; font-size:.85rem; }
+    .rainbowText{
+      background: linear-gradient(90deg, #ff0077, #ff8a00, #ffee00, #21ff00, #00ffc8, #0090ff, #b400ff, #ff0077);
+      -webkit-background-clip: text; background-clip:text; color: transparent; filter: drop-shadow(0 0 10px rgba(255, 0, 200, .35));
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo" aria-hidden="true"></div>
+      <h1><span class="rainbowText">Rainbow · Candy · Neon</span> Level Meter</h1>
+      <div class="controls">
+        <button id="startBtn" class="btn primary" title="Initialize audio context">Start</button>
+        <label class="btn" title="Load an audio file (mp3/wav/m4a/flac/ogg)">
+          <input id="fileInput" type="file" accept="audio/*" />
+          Load Audio
+        </label>
+        <button id="micBtn" class="btn" title="Use your microphone">Mic</button>
+        <button id="playBtn" class="btn" disabled>Play</button>
+        <button id="pauseBtn" class="btn" disabled>Pause</button>
+        <button id="stopBtn" class="btn" disabled>Stop</button>
+        <label class="btn" title="Adjust input gain/sensitivity">Gain
+          <input id="gainSlider" class="slider" type="range" min="0" max="400" value="140" />
+        </label>
+        <label class="btn" title="Bar count">
+          Bars
+          <input id="barsSlider" class="slider" type="range" min="16" max="96" value="64" />
+        </label>
+      </div>
+    </header>
+
+    <main>
+      <canvas id="stage"></canvas>
+      <div class="sparkles" aria-hidden="true" id="sparkles"></div>
+    </main>
+
+    <footer>
+      <div class="meter-legend">Candy‑striped neon bars with peak‑hold and rainbow glow. Uses Web Audio API (FFT) with log‑scaled bands.</div>
+      <div class="hint">Tip: click <b>Start</b> first (browser policy), then load a track or use <b>Mic</b>. Drag window edges to see responsive bars.</div>
+    </footer>
+  </div>
+
+  <script>
+  // ————————————————
+  // Neon Candy Level Meter — Web Audio API
+  // ————————————————
+  (function(){
+    const canvas = document.getElementById('stage');
+    const ctx = canvas.getContext('2d');
+
+    // UI elements
+    const startBtn = document.getElementById('startBtn');
+    const micBtn   = document.getElementById('micBtn');
+    const fileInput= document.getElementById('fileInput');
+    const playBtn  = document.getElementById('playBtn');
+    const pauseBtn = document.getElementById('pauseBtn');
+    const stopBtn  = document.getElementById('stopBtn');
+    const gainSlider = document.getElementById('gainSlider');
+    const barsSlider = document.getElementById('barsSlider');
+
+    // Audio graph nodes
+    let audioCtx = null;
+    let analyser = null;
+    let sourceNode = null; // MediaElementAudioSourceNode OR MediaStreamAudioSourceNode
+    let gainNode = null;
+    let mediaEl = null;
+    let micStream = null;
+
+    // FFT buffers
+    let fftSize = 2048; // power of two
+    let freqData = null;
+
+    // Viz config
+    let barCount = parseInt(barsSlider.value, 10);
+    const peaks = new Float32Array(128); // peak-hold values (max reasonable bars)
+    const peakDecay = 0.015; // per frame
+    const sparkleLayer = document.getElementById('sparkles');
+
+    function resize(){
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(canvas.clientWidth * dpr);
+      canvas.height = Math.floor(canvas.clientHeight * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Decorative sparkles (candy-bubble vibe)
+    function seedSparkles(n=60){
+      sparkleLayer.innerHTML = '';
+      for(let i=0;i<n;i++){
+        const s = document.createElement('span');
+        const size = 4 + Math.random()*6;
+        s.style.width = s.style.height = size+"px";
+        s.style.left = (Math.random()*100)+"%";
+        s.style.top = (Math.random()*100)+"%";
+        s.style.animationDuration = (8 + Math.random()*10)+"s";
+        s.style.animationDelay = (-Math.random()*10)+"s";
+        sparkleLayer.appendChild(s);
+      }
+    }
+    seedSparkles();
+
+    function ensureAudio(){
+      if(!audioCtx){
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        gainNode = audioCtx.createGain();
+        analyser.fftSize = fftSize;
+        analyser.smoothingTimeConstant = 0.8; // smooth candy vibes
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        gainNode.connect(analyser);
+        analyser.connect(audioCtx.destination);
+      }
+    }
+
+    async function initContext(){
+      ensureAudio();
+      if (audioCtx.state === 'suspended') await audioCtx.resume();
+      startBtn.disabled = true;
+    }
+
+    function cleanupSource(){
+      if(sourceNode){ try{ sourceNode.disconnect(); }catch{} sourceNode = null; }
+      if(mediaEl){ mediaEl.pause(); mediaEl.src = ''; mediaEl = null; }
+      if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream = null; }
+      playBtn.disabled = pauseBtn.disabled = stopBtn.disabled = true;
+    }
+
+    function connectToGraph(node){
+      node.connect(gainNode);
+    }
+
+    function setGainFromSlider(){
+      let v = parseInt(gainSlider.value,10);
+      // Map 0..400 to a usable gain (0..4) with slight curve
+      const mapped = Math.pow(v/200, 1.3) * 2; // 0..~4
+      if(gainNode) gainNode.gain.value = mapped;
+    }
+    gainSlider.addEventListener('input', setGainFromSlider);
+
+    // File loading
+    fileInput.addEventListener('change', async (e)=>{
+      if(!fileInput.files || !fileInput.files[0]) return;
+      await initContext();
+      cleanupSource();
+
+      mediaEl = new Audio();
+      mediaEl.crossOrigin = 'anonymous';
+      mediaEl.src = URL.createObjectURL(fileInput.files[0]);
+      mediaEl.loop = true;
+      await mediaEl.play().catch(()=>{/* will wait for user */});
+      sourceNode = audioCtx.createMediaElementSource(mediaEl);
+      connectToGraph(sourceNode);
+      setGainFromSlider();
+      playBtn.disabled = false; pauseBtn.disabled = false; stopBtn.disabled = false;
+    });
+
+    // Mic
+    micBtn.addEventListener('click', async ()=>{
+      await initContext();
+      cleanupSource();
+      try{
+        micStream = await navigator.mediaDevices.getUserMedia({audio:true});
+        sourceNode = audioCtx.createMediaStreamSource(micStream);
+        connectToGraph(sourceNode);
+        setGainFromSlider();
+        playBtn.disabled = true; pauseBtn.disabled = true; stopBtn.disabled = false;
+      }catch(err){ alert('Mic permission denied or unavailable.'); }
+    });
+
+    // Transport
+    startBtn.addEventListener('click', initContext);
+    playBtn.addEventListener('click', ()=>{ if(mediaEl){ mediaEl.play(); }});
+    pauseBtn.addEventListener('click', ()=>{ if(mediaEl){ mediaEl.pause(); }});
+    stopBtn.addEventListener('click', ()=>{
+      if(mediaEl){ mediaEl.pause(); mediaEl.currentTime = 0; }
+      // If mic, simply keep graph alive; stop would detach tracks
+      if(micStream){ micStream.getTracks().forEach(t=>t.stop()); micStream=null; }
+    });
+
+    // Bars control
+    barsSlider.addEventListener('input', ()=>{
+      barCount = parseInt(barsSlider.value,10);
+    });
+
+    // Utility: build log-spaced index ranges for bar aggregation
+    function makeLogBands(nBars, nBins){
+      const bands = [];
+      const minIdx = 2; // skip near-DC bins
+      const maxIdx = nBins - 1;
+      const minLog = Math.log10(minIdx+1);
+      const maxLog = Math.log10(maxIdx+1);
+      for(let i=0;i<nBars;i++){
+        const t0 = i / nBars; const t1 = (i+1)/nBars;
+        const lo = Math.floor(Math.pow(10, minLog + (maxLog-minLog)*t0)) - 1;
+        const hi = Math.floor(Math.pow(10, minLog + (maxLog-minLog)*t1)) - 1;
+        bands.push([Math.max(minIdx, lo), Math.min(maxIdx, Math.max(lo+1, hi))]);
+      }
+      return bands;
+    }
+
+    function draw(){
+      requestAnimationFrame(draw);
+      if(!analyser) return;
+      analyser.getByteFrequencyData(freqData);
+
+      const w = canvas.clientWidth; const h = canvas.clientHeight;
+      ctx.clearRect(0,0,w,h);
+
+      // Backdrop sheen
+      const gBg = ctx.createLinearGradient(0,0,0,h);
+      gBg.addColorStop(0,'rgba(255,255,255,0.06)');
+      gBg.addColorStop(1,'rgba(255,255,255,0.00)');
+      ctx.fillStyle = gBg; ctx.fillRect(0,0,w,h);
+
+      const bands = makeLogBands(barCount, freqData.length);
+      const gap = Math.max(1, w*0.002);
+      const barW = (w - gap*(barCount-1)) / barCount;
+
+      // Create a candy rainbow gradient to sample per bar
+      const rainbow = ctx.createLinearGradient(0,0,w,0);
+      const stops = [
+        '#ff0077','#ff8a00','#ffee00','#21ff00','#00ffc8','#0090ff','#b400ff','#ff0077'
+      ];
+      stops.forEach((c,i)=>{ rainbow.addColorStop(i/(stops.length-1), c); });
+
+      for(let i=0;i<barCount;i++){
+        const [lo, hi] = bands[i];
+        let sum = 0; let n = 0;
+        for(let k=lo;k<=hi;k++){ sum += freqData[k]; n++; }
+        const level = n? (sum/n)/255 : 0; // 0..1
+
+        // Smooth peak-hold per bar
+        const pkIdx = i < peaks.length ? i : (i % peaks.length);
+        if(level > peaks[pkIdx]) peaks[pkIdx] = level;
+        else peaks[pkIdx] = Math.max(0, peaks[pkIdx] - peakDecay);
+
+        const x = i*(barW+gap);
+        const maxBarH = h*0.86;
+        const barH = Math.max(2, level*maxBarH);
+        const y = h - barH - 8; // margin bottom
+
+        // Bar fill with neon glow and candy stripes
+        ctx.save();
+        ctx.fillStyle = rainbow;
+        ctx.shadowColor = 'rgba(255, 0, 200, 0.45)';
+        ctx.shadowBlur = 18;
+        ctx.fillRect(x, y, barW, barH);
+
+        // Candy stripes overlay
+        const stripeH = 8;
+        ctx.globalAlpha = 0.22;
+        ctx.fillStyle = '#ffffff';
+        for(let sy=y; sy<y+barH; sy+=stripeH*2){
+          ctx.fillRect(x, sy, barW, stripeH);
+        }
+        ctx.globalAlpha = 1;
+
+        // Peak cap (little glowing topper)
+        const peakY = h - (peaks[pkIdx]*maxBarH) - 12;
+        ctx.fillStyle = '#fff';
+        ctx.shadowColor = 'rgba(0, 220, 255, 0.8)';
+        ctx.shadowBlur = 10;
+        ctx.fillRect(x, Math.min(peakY, y), barW, 3);
+        ctx.restore();
+      }
+
+      // Floor glow line
+      ctx.save();
+      const gLine = ctx.createLinearGradient(0,h-4,0,h);
+      gLine.addColorStop(0,'rgba(255,255,255,0.45)');
+      gLine.addColorStop(1,'rgba(255,255,255,0)');
+      ctx.fillStyle = gLine; ctx.fillRect(0,h-6,w,6);
+      ctx.restore();
+    }
+
+    requestAnimationFrame(draw);
+  })();
+  </script>
+</body>
+</html>

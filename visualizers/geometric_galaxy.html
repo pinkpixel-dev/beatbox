@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geometric Galaxy</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: #000;
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #controls {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            text-align: center;
+        }
+
+        #status {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 8px 16px;
+            border-radius: 15px;
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="controls">
+        <label for="file-input" class="btn">Upload Audio</label>
+        <input type="file" id="file-input" accept="audio/*">
+        <button id="play-pause-btn" class="btn" style="display: none;">Play</button>
+        <div id="status">No audio loaded</div>
+    </div>
+
+    <div id="info">
+        Upload an audio file to start the visualization
+    </div>
+
+    <!-- Three.js from CDN - FIXED -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.169.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.Fog(0x000000, 10, 50);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.z = 25;
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // Audio setup
+        let audioContext, analyser, dataArray, bufferLength, audioSource;
+        let isPlaying = false;
+        let audioElement;
+
+        // Create visualizer elements
+        const centerSphere = createPulsingSphere();
+        const particleSystem = createParticleSystem();
+        const orbitingCubes = createOrbitingCubes();
+        const ringSystem = createRingSystem();
+
+        // Central pulsing sphere with morphing geometry
+        function createPulsingSphere() {
+            const geometry = new THREE.IcosahedronGeometry(3, 4);
+            const material = new THREE.MeshPhongMaterial({
+                color: 0xff00ff,
+                emissive: 0xff00ff,
+                emissiveIntensity: 0.5,
+                wireframe: false,
+                flatShading: true
+            });
+            const sphere = new THREE.Mesh(geometry, material);
+            
+            // Store original positions for morphing
+            sphere.geometry.userData.originalPositions = sphere.geometry.attributes.position.array.slice();
+            
+            scene.add(sphere);
+            return sphere;
+        }
+
+        // Particle system
+        function createParticleSystem() {
+            const particleCount = 2000;
+            const particles = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+            const sizes = new Float32Array(particleCount);
+
+            for (let i = 0; i < particleCount; i++) {
+                const i3 = i * 3;
+                const radius = 15 + Math.random() * 15;
+                const theta = Math.random() * Math.PI * 2;
+                const phi = Math.random() * Math.PI;
+
+                positions[i3] = radius * Math.sin(phi) * Math.cos(theta);
+                positions[i3 + 1] = radius * Math.sin(phi) * Math.sin(theta);
+                positions[i3 + 2] = radius * Math.cos(phi);
+
+                colors[i3] = Math.random();
+                colors[i3 + 1] = Math.random();
+                colors[i3 + 2] = Math.random();
+
+                sizes[i] = Math.random() * 2;
+            }
+
+            particles.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            particles.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+            particles.setAttribute('size', new THREE.BufferAttribute(sizes, 1));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.5,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+
+            const system = new THREE.Points(particles, material);
+            scene.add(system);
+            return system;
+        }
+
+        // Orbiting cubes
+        function createOrbitingCubes() {
+            const cubes = [];
+            const cubeCount = 8;
+
+            for (let i = 0; i < cubeCount; i++) {
+                const geometry = new THREE.BoxGeometry(1, 1, 1);
+                const hue = i / cubeCount;
+                const material = new THREE.MeshPhongMaterial({
+                    color: new THREE.Color().setHSL(hue, 1, 0.5),
+                    emissive: new THREE.Color().setHSL(hue, 1, 0.3),
+                    emissiveIntensity: 0.5
+                });
+                const cube = new THREE.Mesh(geometry, material);
+                
+                const angle = (i / cubeCount) * Math.PI * 2;
+                cube.position.x = Math.cos(angle) * 10;
+                cube.position.z = Math.sin(angle) * 10;
+                cube.userData.angle = angle;
+                cube.userData.originalY = 0;
+                
+                scene.add(cube);
+                cubes.push(cube);
+            }
+
+            return cubes;
+        }
+
+        // Ring system
+        function createRingSystem() {
+            const rings = [];
+            const ringCount = 3;
+
+            for (let i = 0; i < ringCount; i++) {
+                const geometry = new THREE.TorusGeometry(8 + i * 3, 0.2, 16, 100);
+                const hue = (i / ringCount) * 0.3 + 0.5;
+                const material = new THREE.MeshPhongMaterial({
+                    color: new THREE.Color().setHSL(hue, 1, 0.5),
+                    emissive: new THREE.Color().setHSL(hue, 1, 0.3),
+                    transparent: true,
+                    opacity: 0.6
+                });
+                const ring = new THREE.Mesh(geometry, material);
+                ring.rotation.x = Math.PI / 2;
+                ring.userData.rotationSpeed = 0.001 * (i + 1);
+                
+                scene.add(ring);
+                rings.push(ring);
+            }
+
+            return rings;
+        }
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.3);
+        scene.add(ambientLight);
+
+        const pointLight1 = new THREE.PointLight(0xff00ff, 2, 50);
+        pointLight1.position.set(10, 10, 10);
+        scene.add(pointLight1);
+
+        const pointLight2 = new THREE.PointLight(0x00ffff, 2, 50);
+        pointLight2.position.set(-10, -10, 10);
+        scene.add(pointLight2);
+
+        // File upload handling
+        document.getElementById('file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                loadAudioFile(file);
+            }
+        });
+
+        document.getElementById('play-pause-btn').addEventListener('click', togglePlayPause);
+
+        function loadAudioFile(file) {
+            const url = URL.createObjectURL(file);
+            
+            if (audioElement) {
+                audioElement.pause();
+                audioElement = null;
+            }
+
+            audioElement = new Audio(url);
+            audioElement.crossOrigin = "anonymous";
+
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 512;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+
+            audioSource = audioContext.createMediaElementSource(audioElement);
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            document.getElementById('status').textContent = 'Audio loaded: ' + file.name;
+            document.getElementById('play-pause-btn').style.display = 'inline-block';
+            document.getElementById('play-pause-btn').textContent = 'Play';
+            isPlaying = false;
+        }
+
+        function togglePlayPause() {
+            if (!audioElement) return;
+
+            if (isPlaying) {
+                audioElement.pause();
+                document.getElementById('play-pause-btn').textContent = 'Play';
+            } else {
+                audioElement.play();
+                document.getElementById('play-pause-btn').textContent = 'Pause';
+            }
+            isPlaying = !isPlaying;
+        }
+
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+
+            if (analyser && isPlaying) {
+                analyser.getByteFrequencyData(dataArray);
+                
+                // Get different frequency ranges
+                const bass = getAverageFrequency(0, 50);
+                const mid = getAverageFrequency(50, 150);
+                const treble = getAverageFrequency(150, bufferLength);
+
+                // Animate center sphere
+                animateSphere(bass, mid);
+                
+                // Animate particles
+                animateParticles(treble);
+                
+                // Animate cubes
+                animateCubes(mid);
+                
+                // Animate rings
+                animateRings(bass);
+                
+                // Animate lights
+                animateLights(bass, treble);
+            }
+
+            // Continuous rotation
+            centerSphere.rotation.y += 0.005;
+            particleSystem.rotation.y += 0.001;
+            
+            // Camera orbit
+            camera.position.x = Math.sin(Date.now() * 0.0001) * 2;
+            camera.lookAt(scene.position);
+
+            renderer.render(scene, camera);
+        }
+
+        function getAverageFrequency(start, end) {
+            let sum = 0;
+            const count = end - start;
+            for (let i = start; i < end; i++) {
+                sum += dataArray[i];
+            }
+            return sum / count / 255;
+        }
+
+        function animateSphere(bass, mid) {
+            const positions = centerSphere.geometry.attributes.position;
+            const originalPositions = centerSphere.geometry.userData.originalPositions;
+
+            for (let i = 0; i < positions.count; i++) {
+                const i3 = i * 3;
+                const x = originalPositions[i3];
+                const y = originalPositions[i3 + 1];
+                const z = originalPositions[i3 + 2];
+
+                const length = Math.sqrt(x * x + y * y + z * z);
+                const morphFactor = 1 + bass * 0.8 + mid * 0.3;
+
+                positions.array[i3] = (x / length) * length * morphFactor;
+                positions.array[i3 + 1] = (y / length) * length * morphFactor;
+                positions.array[i3 + 2] = (z / length) * length * morphFactor;
+            }
+
+            positions.needsUpdate = true;
+
+            // Color shift
+            const hue = (Date.now() * 0.0001 + bass) % 1;
+            centerSphere.material.color.setHSL(hue, 1, 0.5);
+            centerSphere.material.emissive.setHSL(hue, 1, 0.3);
+        }
+
+        function animateParticles(treble) {
+            const positions = particleSystem.geometry.attributes.position;
+            const colors = particleSystem.geometry.attributes.color;
+
+            for (let i = 0; i < positions.count; i++) {
+                const i3 = i * 3;
+                
+                // Pulsate outward based on treble
+                const x = positions.array[i3];
+                const y = positions.array[i3 + 1];
+                const z = positions.array[i3 + 2];
+                const length = Math.sqrt(x * x + y * y + z * z);
+                
+                const pushFactor = 1 + treble * 0.5;
+                positions.array[i3] = (x / length) * length * pushFactor;
+                positions.array[i3 + 1] = (y / length) * length * pushFactor;
+                positions.array[i3 + 2] = (z / length) * length * pushFactor;
+
+                // Color shift
+                colors.array[i3] = (colors.array[i3] + treble * 0.01) % 1;
+                colors.array[i3 + 1] = (colors.array[i3 + 1] + treble * 0.02) % 1;
+                colors.array[i3 + 2] = (colors.array[i3 + 2] + treble * 0.015) % 1;
+            }
+
+            positions.needsUpdate = true;
+            colors.needsUpdate = true;
+        }
+
+        function animateCubes(mid) {
+            orbitingCubes.forEach((cube, index) => {
+                cube.userData.angle += 0.01;
+                cube.position.x = Math.cos(cube.userData.angle) * (10 + mid * 5);
+                cube.position.z = Math.sin(cube.userData.angle) * (10 + mid * 5);
+                cube.position.y = Math.sin(Date.now() * 0.001 + index) * 3 * mid;
+                
+                cube.rotation.x += 0.01 + mid * 0.05;
+                cube.rotation.y += 0.01 + mid * 0.05;
+                
+                const scale = 1 + mid * 2;
+                cube.scale.set(scale, scale, scale);
+            });
+        }
+
+        function animateRings(bass) {
+            ringSystem.forEach((ring, index) => {
+                ring.rotation.z += ring.userData.rotationSpeed + bass * 0.02;
+                const scale = 1 + bass * 0.3 * (index + 1) * 0.3;
+                ring.scale.set(scale, scale, 1);
+            });
+        }
+
+        function animateLights(bass, treble) {
+            const time = Date.now() * 0.001;
+            
+            pointLight1.intensity = 2 + bass * 3;
+            pointLight1.position.x = Math.cos(time) * 15;
+            pointLight1.position.z = Math.sin(time) * 15;
+            
+            pointLight2.intensity = 2 + treble * 3;
+            pointLight2.position.x = Math.cos(time + Math.PI) * 15;
+            pointLight2.position.z = Math.sin(time + Math.PI) * 15;
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>

@@ -1,0 +1,520 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dancing Pixel Kittens Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Comic Sans MS', cursive;
+        }
+
+        #canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+            image-rendering: pixelated;
+            image-rendering: -moz-crisp-edges;
+            image-rendering: crisp-edges;
+        }
+
+        #controls {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            padding: 20px 30px;
+            border-radius: 50px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            backdrop-filter: blur(10px);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(102, 126, 234, 0.6);
+        }
+
+        .upload-btn:active {
+            transform: translateY(0);
+        }
+
+        #fileName {
+            font-size: 14px;
+            color: #667eea;
+            font-weight: bold;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        #instructions {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+            color: white;
+            font-size: 24px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        #instructions.hidden {
+            display: none;
+        }
+
+        .sparkle {
+            position: fixed;
+            width: 4px;
+            height: 4px;
+            background: white;
+            border-radius: 50%;
+            pointer-events: none;
+            animation: sparkle 1s ease-out forwards;
+            z-index: 998;
+        }
+
+        @keyframes sparkle {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0) translateY(-50px);
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div id="controls">
+        <input type="file" id="fileInput" accept="audio/*">
+        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+            🎵 Upload Music
+        </button>
+        <span id="fileName">No file selected</span>
+    </div>
+
+    <div id="instructions">
+        🐱 Upload a song to see the kittens dance! 🐱
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const fileInput = document.getElementById('fileInput');
+        const fileName = document.getElementById('fileName');
+        const instructions = document.getElementById('instructions');
+
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let bufferLength;
+        let audio;
+        let isPlaying = false;
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Pixel kitten class
+        class PixelKitten {
+            constructor(x, y, color, patternIndex) {
+                this.x = x;
+                this.y = y;
+                this.baseY = y;
+                this.color = color;
+                this.patternIndex = patternIndex;
+                this.bounce = 0;
+                this.rotation = 0;
+                this.scale = 1;
+                this.size = 80;
+                this.animFrame = 0;
+            }
+
+            draw(frequency) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                ctx.scale(this.scale, this.scale);
+
+                const s = this.size / 16; // Scale factor for pixel art
+
+                // Draw kitten body (simplified pixel art)
+                ctx.fillStyle = this.color.body;
+
+                // Body
+                ctx.fillRect(-4*s, 0, 8*s, 6*s);
+
+                // Head
+                ctx.fillRect(-5*s, -6*s, 10*s, 6*s);
+
+                // Ears
+                ctx.fillRect(-6*s, -8*s, 3*s, 3*s);
+                ctx.fillRect(3*s, -8*s, 3*s, 3*s);
+
+                // Ear inner
+                ctx.fillStyle = this.color.earInner;
+                ctx.fillRect(-5*s, -7*s, 1*s, 1*s);
+                ctx.fillRect(4*s, -7*s, 1*s, 1*s);
+
+                // Eyes
+                ctx.fillStyle = '#000000';
+                ctx.fillRect(-3*s, -4*s, 2*s, 2*s);
+                ctx.fillRect(1*s, -4*s, 2*s, 2*s);
+
+                // Eye whites
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillRect(-3*s, -4*s, 1*s, 1*s);
+                ctx.fillRect(1*s, -4*s, 1*s, 1*s);
+
+                // Nose
+                ctx.fillStyle = this.color.nose;
+                ctx.fillRect(-1*s, -2*s, 2*s, 1*s);
+
+                // Collar
+                ctx.fillStyle = this.color.collar;
+                ctx.fillRect(-4*s, -1*s, 8*s, 2*s);
+
+                // Tail
+                ctx.fillStyle = this.color.body;
+                ctx.fillRect(4*s, 1*s, 2*s, 4*s);
+                ctx.fillRect(6*s, 0*s, 2*s, 3*s);
+
+                // Legs
+                ctx.fillRect(-3*s, 6*s, 2*s, 3*s);
+                ctx.fillRect(1*s, 6*s, 2*s, 3*s);
+
+                // Paws
+                ctx.fillStyle = this.color.paws;
+                ctx.fillRect(-3*s, 8*s, 2*s, 1*s);
+                ctx.fillRect(1*s, 8*s, 2*s, 1*s);
+
+                ctx.restore();
+            }
+
+            update(frequency) {
+                // MEGA BOUNCE based on frequency
+                const bounceAmount = frequency * 120;
+                this.bounce = Math.sin(Date.now() * 0.01) * bounceAmount;
+                this.y = this.baseY - Math.abs(this.bounce);
+
+                // Rotate slightly
+                this.rotation = Math.sin(Date.now() * 0.005) * frequency * 0.1;
+
+                // Scale PULSING - way more obvious
+                this.scale = 1 + (frequency * 0.6);
+            }
+        }
+
+        // Create kittens with different colors
+        const kittenColors = [
+            { body: '#F4A460', earInner: '#DEB887', nose: '#FFB6C1', collar: '#FFD700', paws: '#FFF5EE' },
+            { body: '#808080', earInner: '#A9A9A9', nose: '#FFB6C1', collar: '#87CEEB', paws: '#DCDCDC' },
+            { body: '#FFFFFF', earInner: '#F0F0F0', nose: '#FFB6C1', collar: '#FF69B4', paws: '#FFF5EE' },
+            { body: '#D2B48C', earInner: '#F5DEB3', nose: '#FFB6C1', collar: '#98FB98', paws: '#FAEBD7' },
+            { body: '#CD853F', earInner: '#DEB887', nose: '#FFB6C1', collar: '#87CEEB', paws: '#FFE4B5' },
+            { body: '#A9A9A9', earInner: '#C0C0C0', nose: '#FFB6C1', collar: '#FF69B4', paws: '#E0E0E0' },
+        ];
+
+        let kittens = [];
+
+        function createKittens() {
+            kittens = [];
+            const rows = 3;
+            const cols = 3;
+            const spacingX = canvas.width / (cols + 1);
+            const spacingY = canvas.height / (rows + 1);
+
+            let colorIndex = 0;
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const x = spacingX * (col + 1);
+                    const y = spacingY * (row + 1);
+                    kittens.push(new PixelKitten(x, y, kittenColors[colorIndex % kittenColors.length], colorIndex));
+                    colorIndex++;
+                }
+            }
+        }
+
+        createKittens();
+        window.addEventListener('resize', createKittens);
+
+        // Confetti and Bubble particles
+        class Particle {
+            constructor(type) {
+                this.type = type; // 'confetti' or 'bubble'
+                this.x = Math.random() * canvas.width;
+                this.y = -20;
+                this.speed = Math.random() * 2 + 1;
+                this.size = Math.random() * 8 + 4;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.2;
+                this.hue = Math.random() * 360;
+                this.opacity = Math.random() * 0.5 + 0.5;
+                this.wobble = Math.random() * Math.PI * 2;
+            }
+
+            update() {
+                this.y += this.speed;
+                this.rotation += this.rotationSpeed;
+                this.wobble += 0.05;
+                this.x += Math.sin(this.wobble) * 1;
+
+                if (this.y > canvas.height + 20) {
+                    this.y = -20;
+                    this.x = Math.random() * canvas.width;
+                }
+            }
+
+            draw() {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+
+                if (this.type === 'confetti') {
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${this.opacity})`;
+                    ctx.fillRect(-this.size/2, -this.size, this.size, this.size * 2);
+                } else {
+                    // Bubble
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 80%, ${this.opacity * 0.3})`;
+                    ctx.strokeStyle = `hsla(${this.hue}, 100%, 60%, ${this.opacity})`;
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.stroke();
+                    
+                    // Bubble highlight
+                    ctx.fillStyle = `rgba(255, 255, 255, ${this.opacity * 0.6})`;
+                    ctx.beginPath();
+                    ctx.arc(-this.size/3, -this.size/3, this.size/3, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                ctx.restore();
+            }
+        }
+
+        // Firework class
+        class Firework {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.particles = [];
+                this.hue = Math.random() * 360;
+                
+                for (let i = 0; i < 30; i++) {
+                    const angle = (Math.PI * 2 * i) / 30;
+                    const speed = Math.random() * 4 + 2;
+                    this.particles.push({
+                        x: this.x,
+                        y: this.y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed,
+                        life: 1,
+                        size: Math.random() * 3 + 2
+                    });
+                }
+            }
+
+            update() {
+                this.particles.forEach(p => {
+                    p.x += p.vx;
+                    p.y += p.vy;
+                    p.vy += 0.1; // gravity
+                    p.life -= 0.02;
+                });
+                this.particles = this.particles.filter(p => p.life > 0);
+            }
+
+            draw() {
+                this.particles.forEach(p => {
+                    ctx.fillStyle = `hsla(${this.hue}, 100%, 60%, ${p.life})`;
+                    ctx.beginPath();
+                    ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            isDead() {
+                return this.particles.length === 0;
+            }
+        }
+
+        let particles = [];
+        let fireworks = [];
+        let lastBeatTime = 0;
+
+        // Create initial particles
+        for (let i = 0; i < 50; i++) {
+            particles.push(new Particle(i % 2 === 0 ? 'confetti' : 'bubble'));
+        }
+
+        // Background elements
+        function drawBackground() {
+            // Animated gradient background
+            const time = Date.now() * 0.001;
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, `hsl(${(time * 20) % 360}, 70%, 70%)`);
+            gradient.addColorStop(0.5, `hsl(${(time * 20 + 60) % 360}, 70%, 65%)`);
+            gradient.addColorStop(1, `hsl(${(time * 20 + 120) % 360}, 70%, 75%)`);
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            // Draw and update particles
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+
+            // Update and draw fireworks
+            fireworks.forEach(f => {
+                f.update();
+                f.draw();
+            });
+            fireworks = fireworks.filter(f => !f.isDead());
+        }
+
+        // Animation loop
+        function animate() {
+            drawBackground();
+
+            if (analyser && isPlaying) {
+                analyser.getByteFrequencyData(dataArray);
+
+                // Calculate average bass frequency for beat detection
+                let bassSum = 0;
+                for (let i = 0; i < bufferLength * 0.2; i++) {
+                    bassSum += dataArray[i];
+                }
+                const bassAvg = bassSum / (bufferLength * 0.2);
+
+                // Trigger fireworks on strong beats
+                const now = Date.now();
+                if (bassAvg > 180 && now - lastBeatTime > 300) {
+                    lastBeatTime = now;
+                    const x = Math.random() * canvas.width;
+                    const y = Math.random() * canvas.height * 0.5;
+                    fireworks.push(new Firework(x, y));
+                }
+
+                // Update and draw each kitten with different frequency bands
+                // Use bass and mid frequencies (first 70% of spectrum) for better response
+                kittens.forEach((kitten, index) => {
+                    const freqIndex = Math.floor((index / kittens.length) * bufferLength * 0.7);
+                    const frequency = dataArray[freqIndex] / 255;
+                    kitten.update(frequency);
+                    kitten.draw(frequency);
+                });
+            } else {
+                // Idle animation
+                kittens.forEach((kitten, index) => {
+                    const idleFreq = 0.2 + Math.sin(Date.now() * 0.003 + index) * 0.1;
+                    kitten.update(idleFreq);
+                    kitten.draw(idleFreq);
+                });
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        // Handle file upload
+        fileInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            instructions.classList.add('hidden');
+            fileName.textContent = file.name;
+
+            // Stop previous audio
+            if (audio) {
+                audio.pause();
+                audio = null;
+            }
+
+            // Create audio context
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+
+            // Create audio element
+            audio = new Audio();
+            audio.src = URL.createObjectURL(file);
+            audio.loop = true;
+
+            const source = audioContext.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            audio.play().then(() => {
+                isPlaying = true;
+                createSparkles();
+            }).catch(err => {
+                console.error('Error playing audio:', err);
+            });
+        });
+
+        // Create sparkle effect
+        function createSparkles() {
+            for (let i = 0; i < 30; i++) {
+                setTimeout(() => {
+                    const sparkle = document.createElement('div');
+                    sparkle.className = 'sparkle';
+                    sparkle.style.left = Math.random() * window.innerWidth + 'px';
+                    sparkle.style.top = Math.random() * window.innerHeight + 'px';
+                    document.body.appendChild(sparkle);
+
+                    setTimeout(() => sparkle.remove(), 1000);
+                }, i * 50);
+            }
+        }
+
+        // Start animation
+        animate();
+    </script>
+</body>
+</html>

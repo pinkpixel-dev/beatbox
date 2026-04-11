@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixelated Hearts Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(135deg, #1a0a1f 0%, #2d0a3d 50%, #1a0a1f 100%);
+            font-family: 'Courier New', monospace;
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            text-align: center;
+        }
+        
+        #uploadBtn {
+            padding: 15px 35px;
+            font-size: 18px;
+            font-family: 'Courier New', monospace;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ff1493 0%, #ff69b4 100%);
+            color: white;
+            border: 3px solid #fff;
+            border-radius: 12px;
+            box-shadow: 0 8px 20px rgba(255, 20, 147, 0.4);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        
+        #uploadBtn:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 12px 30px rgba(255, 20, 147, 0.6);
+            background: linear-gradient(135deg, #ff69b4 0%, #ff1493 100%);
+        }
+        
+        #uploadBtn:active {
+            transform: translateY(-1px);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        #info {
+            position: fixed;
+            bottom: 90px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #ff69b4;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 12px 25px;
+            border-radius: 8px;
+            font-size: 16px;
+            border: 2px solid #ff1493;
+            text-align: center;
+            backdrop-filter: blur(10px);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div id="controls">
+        <button id="uploadBtn">♥ Upload Audio ♥</button>
+        <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    
+    <div id="info">Upload an audio file to start the heart beat visualization</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Set canvas to full screen
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        // Pixel heart shape (8-bit style)
+        const heartPixels = [
+            [0,1,1,0,0,0,1,1,0],
+            [1,1,1,1,0,1,1,1,1],
+            [1,1,1,1,1,1,1,1,1],
+            [1,1,1,1,1,1,1,1,1],
+            [0,1,1,1,1,1,1,1,0],
+            [0,0,1,1,1,1,1,0,0],
+            [0,0,0,1,1,1,0,0,0],
+            [0,0,0,0,1,0,0,0,0]
+        ];
+        
+        // Heart objects
+        class PixelHeart {
+            constructor(x, y, size, colorHue) {
+                this.x = x;
+                this.y = y;
+                this.baseSize = size;
+                this.size = size;
+                this.colorHue = colorHue;
+                this.pulsePhase = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.02;
+                this.rotation = 0;
+            }
+            
+            draw(audioLevel) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Pulse effect based on audio
+                const pulse = 1 + (audioLevel * 0.5);
+                const currentSize = this.size * pulse;
+                const pixelSize = currentSize / 9;
+                
+                // Draw pixelated heart
+                for (let row = 0; row < heartPixels.length; row++) {
+                    for (let col = 0; col < heartPixels[row].length; col++) {
+                        if (heartPixels[row][col] === 1) {
+                            const hue = (this.colorHue + audioLevel * 30) % 360;
+                            const brightness = 50 + audioLevel * 30;
+                            ctx.fillStyle = `hsl(${hue}, 100%, ${brightness}%)`;
+                            
+                            const px = (col - 4.5) * pixelSize;
+                            const py = (row - 4) * pixelSize;
+                            
+                            ctx.fillRect(px, py, pixelSize, pixelSize);
+                            
+                            // Glow effect
+                            if (audioLevel > 0.3) {
+                                ctx.shadowColor = `hsl(${hue}, 100%, 50%)`;
+                                ctx.shadowBlur = 20 * audioLevel;
+                            }
+                        }
+                    }
+                }
+                
+                ctx.restore();
+                this.rotation += this.rotationSpeed;
+            }
+            
+            update(audioLevel) {
+                // Subtle floating animation
+                this.pulsePhase += 0.05;
+                this.y += Math.sin(this.pulsePhase) * 0.5;
+            }
+        }
+        
+        // Create hearts array
+        const hearts = [];
+        const heartCount = 15;
+        
+        for (let i = 0; i < heartCount; i++) {
+            const x = (canvas.width / (heartCount + 1)) * (i + 1);
+            const y = canvas.height / 2 + (Math.random() - 0.5) * 200;
+            const size = 40 + Math.random() * 60;
+            const colorHue = (360 / heartCount) * i + 300; // Pink to red spectrum
+            hearts.push(new PixelHeart(x, y, size, colorHue));
+        }
+        
+        // Central large heart
+        const centerHeart = new PixelHeart(
+            canvas.width / 2,
+            canvas.height / 2,
+            150,
+            330
+        );
+        
+        // Audio setup
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let audioSource;
+        let isPlaying = false;
+        
+        function setupAudio(audioBuffer) {
+            if (audioContext) {
+                audioContext.close();
+            }
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 512;
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+            
+            audioSource = audioContext.createBufferSource();
+            audioSource.buffer = audioBuffer;
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+            audioSource.loop = true;
+            audioSource.start(0);
+            isPlaying = true;
+            
+            document.getElementById('info').textContent = '♥ Hearts beating to your rhythm ♥';
+        }
+        
+        // File upload handling
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadBtn.addEventListener('click', () => {
+            fileInput.click();
+        });
+        
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const arrayBuffer = e.target.result;
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    ctx.decodeAudioData(arrayBuffer, setupAudio);
+                };
+                reader.readAsArrayBuffer(file);
+                document.getElementById('info').textContent = 'Loading audio...';
+            }
+        });
+        
+        // Particle system for beats
+        class HeartParticle {
+            constructor(x, y, vx, vy, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = vx;
+                this.vy = vy;
+                this.color = color;
+                this.life = 1.0;
+                this.size = 3;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.02;
+                this.vy += 0.1; // Gravity
+            }
+            
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.globalAlpha = this.life;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+        
+        const particles = [];
+        
+        // Level meter at bottom
+        function drawLevelMeter(leftLevel, rightLevel) {
+            const meterHeight = 60;
+            const meterY = canvas.height - meterHeight - 10;
+            const meterWidth = canvas.width - 100;
+            const meterX = 50;
+            const blockWidth = 15;
+            const blockHeight = 25;
+            const blockSpacing = 3;
+            const blocksPerChannel = Math.floor(meterWidth / (blockWidth + blockSpacing));
+            
+            // Draw labels
+            ctx.fillStyle = '#ff69b4';
+            ctx.font = 'bold 14px Courier New';
+            ctx.fillText('L', meterX - 30, meterY + 15);
+            ctx.fillText('R', meterX - 30, meterY + 45);
+            
+            // Draw left channel
+            for (let i = 0; i < blocksPerChannel; i++) {
+                const x = meterX + i * (blockWidth + blockSpacing);
+                const filled = i < (leftLevel * blocksPerChannel);
+                
+                if (filled) {
+                    // Color based on level (green -> yellow -> red)
+                    const ratio = i / blocksPerChannel;
+                    let hue;
+                    if (ratio < 0.6) hue = 120; // Green
+                    else if (ratio < 0.85) hue = 60; // Yellow
+                    else hue = 0; // Red
+                    
+                    ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+                    ctx.fillRect(x, meterY, blockWidth, blockHeight);
+                    
+                    // Pixel-style border
+                    ctx.strokeStyle = `hsl(${hue}, 100%, 70%)`;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x, meterY, blockWidth, blockHeight);
+                } else {
+                    // Empty blocks
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                    ctx.fillRect(x, meterY, blockWidth, blockHeight);
+                }
+            }
+            
+            // Draw right channel
+            for (let i = 0; i < blocksPerChannel; i++) {
+                const x = meterX + i * (blockWidth + blockSpacing);
+                const y = meterY + 30;
+                const filled = i < (rightLevel * blocksPerChannel);
+                
+                if (filled) {
+                    // Color based on level (green -> yellow -> red)
+                    const ratio = i / blocksPerChannel;
+                    let hue;
+                    if (ratio < 0.6) hue = 120; // Green
+                    else if (ratio < 0.85) hue = 60; // Yellow
+                    else hue = 0; // Red
+                    
+                    ctx.fillStyle = `hsl(${hue}, 100%, 50%)`;
+                    ctx.fillRect(x, y, blockWidth, blockHeight);
+                    
+                    // Pixel-style border
+                    ctx.strokeStyle = `hsl(${hue}, 100%, 70%)`;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(x, y, blockWidth, blockHeight);
+                } else {
+                    // Empty blocks
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+                    ctx.fillRect(x, y, blockWidth, blockHeight);
+                }
+            }
+            
+            // Draw border around meter
+            ctx.strokeStyle = '#ff69b4';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(meterX - 5, meterY - 5, meterWidth + 10, meterHeight + 10);
+        }
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Clear with fade effect
+            ctx.fillStyle = 'rgba(26, 10, 31, 0.3)';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            let avgFrequency = 0;
+            let bassLevel = 0;
+            let leftLevel = 0;
+            let rightLevel = 0;
+            
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                
+                // Calculate average frequency
+                avgFrequency = dataArray.reduce((a, b) => a + b) / dataArray.length / 256;
+                
+                // Get bass frequencies (lower range)
+                bassLevel = dataArray.slice(0, 10).reduce((a, b) => a + b) / 10 / 256;
+                
+                // Calculate stereo levels (simulated from frequency data)
+                leftLevel = dataArray.slice(0, dataArray.length / 2).reduce((a, b) => a + b) / (dataArray.length / 2) / 256;
+                rightLevel = dataArray.slice(dataArray.length / 2).reduce((a, b) => a + b) / (dataArray.length / 2) / 256;
+                
+                // Create particles on strong beats
+                if (bassLevel > 0.6 && Math.random() > 0.7) {
+                    for (let i = 0; i < 5; i++) {
+                        const angle = Math.random() * Math.PI * 2;
+                        const speed = 2 + Math.random() * 3;
+                        particles.push(new HeartParticle(
+                            canvas.width / 2,
+                            canvas.height / 2,
+                            Math.cos(angle) * speed,
+                            Math.sin(angle) * speed - 2,
+                            `hsl(${320 + Math.random() * 60}, 100%, 60%)`
+                        ));
+                    }
+                }
+            }
+            
+            // Draw and update small hearts
+            hearts.forEach(heart => {
+                heart.update(avgFrequency);
+                heart.draw(avgFrequency);
+            });
+            
+            // Draw center heart (larger pulse)
+            centerHeart.draw(bassLevel);
+            
+            // Update and draw particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+            
+            // Draw pixelated overlay effect
+            if (avgFrequency > 0.5) {
+                ctx.fillStyle = `rgba(255, 20, 147, ${avgFrequency * 0.1})`;
+                const gridSize = 20;
+                for (let x = 0; x < canvas.width; x += gridSize) {
+                    for (let y = 0; y < canvas.height; y += gridSize) {
+                        if (Math.random() > 0.95) {
+                            ctx.fillRect(x, y, gridSize / 2, gridSize / 2);
+                        }
+                    }
+                }
+            }
+            
+            // Draw level meter at bottom
+            drawLevelMeter(leftLevel, rightLevel);
+        }
+        
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            // Reposition hearts
+            hearts.forEach((heart, i) => {
+                heart.x = (canvas.width / (heartCount + 1)) * (i + 1);
+            });
+            centerHeart.x = canvas.width / 2;
+            centerHeart.y = canvas.height / 2;
+        });
+        
+        animate();
+    </script>
+</body>
+</html>

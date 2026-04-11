@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kawaii Food Party Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(135deg, #ffeaa7 0%, #fab1a0 50%, #ff7675 100%);
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+        }
+        
+        canvas {
+            display: block;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            text-align: center;
+        }
+        
+        #uploadBtn {
+            padding: 18px 40px;
+            font-size: 20px;
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #fd79a8 0%, #fdcb6e 100%);
+            color: white;
+            border: 4px solid #fff;
+            border-radius: 50px;
+            box-shadow: 0 8px 25px rgba(253, 121, 168, 0.5);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        #uploadBtn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 12px 35px rgba(253, 121, 168, 0.7);
+        }
+        
+        #uploadBtn:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        #info {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            background: linear-gradient(135deg, #fd79a8 0%, #fdcb6e 100%);
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 18px;
+            border: 3px solid #fff;
+            text-align: center;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div id="controls">
+        <button id="uploadBtn">🍕 Upload Audio 🍰</button>
+        <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    
+    <div id="info">Upload a tasty track for the kawaii food party! 🎵✨</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        // Pixel food sprites (16x16)
+        const foodSprites = {
+            sushi: [
+                [0,0,0,0,3,3,3,3,3,3,3,3,0,0,0,0],
+                [0,0,0,3,3,3,3,3,3,3,3,3,3,0,0,0],
+                [0,0,3,3,1,1,1,1,1,1,1,1,3,3,0,0],
+                [0,3,3,1,1,1,1,1,1,1,1,1,1,3,3,0],
+                [0,3,1,1,2,2,2,2,2,2,2,2,1,1,3,0],
+                [3,3,1,2,2,2,2,2,2,2,2,2,2,1,3,3],
+                [3,1,1,2,2,4,4,4,4,4,4,2,2,1,1,3],
+                [3,1,2,2,4,4,4,4,4,4,4,4,2,2,1,3],
+                [3,1,2,2,4,4,4,4,4,4,4,4,2,2,1,3],
+                [3,1,1,2,2,4,4,4,4,4,4,2,2,1,1,3],
+                [3,3,1,2,2,2,2,2,2,2,2,2,2,1,3,3],
+                [0,3,1,1,2,2,2,2,2,2,2,2,1,1,3,0],
+                [0,3,3,1,1,1,1,1,1,1,1,1,1,3,3,0],
+                [0,0,3,3,1,1,1,1,1,1,1,1,3,3,0,0],
+                [0,0,0,3,3,3,3,3,3,3,3,3,3,0,0,0],
+                [0,0,0,0,3,3,3,3,3,3,3,3,0,0,0,0]
+            ],
+            donut: [
+                [0,0,0,4,4,4,4,4,4,4,4,4,4,0,0,0],
+                [0,0,4,4,5,5,5,5,5,5,5,5,4,4,0,0],
+                [0,4,4,5,5,5,5,5,5,5,5,5,5,4,4,0],
+                [4,4,5,5,6,6,6,6,6,6,6,6,5,5,4,4],
+                [4,5,5,6,6,0,0,0,0,0,0,6,6,5,5,4],
+                [4,5,5,6,0,0,0,0,0,0,0,0,6,5,5,4],
+                [4,5,5,6,0,0,0,0,0,0,0,0,6,5,5,4],
+                [4,5,5,6,0,0,0,0,0,0,0,0,6,5,5,4],
+                [4,5,5,6,0,0,0,0,0,0,0,0,6,5,5,4],
+                [4,5,5,6,0,0,0,0,0,0,0,0,6,5,5,4],
+                [4,5,5,6,6,0,0,0,0,0,0,6,6,5,5,4],
+                [4,4,5,5,6,6,6,6,6,6,6,6,5,5,4,4],
+                [0,4,4,5,5,5,5,5,5,5,5,5,5,4,4,0],
+                [0,0,4,4,5,5,5,5,5,5,5,5,4,4,0,0],
+                [0,0,0,4,4,4,4,4,4,4,4,4,4,0,0,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            icecream: [
+                [0,0,0,0,0,0,7,7,7,7,0,0,0,0,0,0],
+                [0,0,0,0,0,7,7,8,8,7,7,0,0,0,0,0],
+                [0,0,0,0,7,7,8,8,8,8,7,7,0,0,0,0],
+                [0,0,0,7,7,8,8,8,8,8,8,7,7,0,0,0],
+                [0,0,7,7,8,8,8,8,8,8,8,8,7,7,0,0],
+                [0,0,7,8,8,8,8,8,8,8,8,8,8,7,0,0],
+                [0,7,7,8,8,8,8,8,8,8,8,8,8,7,7,0],
+                [0,7,8,8,8,8,8,8,8,8,8,8,8,8,7,0],
+                [0,7,8,8,8,8,8,8,8,8,8,8,8,8,7,0],
+                [0,0,7,8,8,8,8,8,8,8,8,8,8,7,0,0],
+                [0,0,0,7,7,9,9,9,9,9,9,7,7,0,0,0],
+                [0,0,0,0,7,7,9,9,9,9,7,7,0,0,0,0],
+                [0,0,0,0,0,7,7,9,9,7,7,0,0,0,0,0],
+                [0,0,0,0,0,0,7,7,7,7,0,0,0,0,0,0],
+                [0,0,0,0,0,0,0,7,7,0,0,0,0,0,0,0],
+                [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
+            ],
+            pizza: [
+                [0,0,0,0,0,0,0,10,10,0,0,0,0,0,0,0],
+                [0,0,0,0,0,0,10,10,11,10,0,0,0,0,0,0],
+                [0,0,0,0,0,10,10,11,11,10,10,0,0,0,0,0],
+                [0,0,0,0,10,10,11,11,11,11,10,10,0,0,0,0],
+                [0,0,0,10,10,11,11,12,12,11,11,10,10,0,0,0],
+                [0,0,10,10,11,11,12,12,12,12,11,11,10,10,0,0],
+                [0,10,10,11,11,12,12,12,12,12,12,11,11,10,10,0],
+                [0,10,11,11,12,12,12,12,12,12,12,12,11,11,10,0],
+                [10,10,11,12,12,12,13,12,12,13,12,12,12,11,10,10],
+                [10,11,11,12,12,13,13,13,13,13,13,12,12,11,11,10],
+                [10,11,12,12,12,13,13,13,13,13,13,12,12,12,11,10],
+                [10,11,12,12,12,12,13,13,13,13,12,12,12,12,11,10],
+                [10,10,11,12,12,12,12,12,12,12,12,12,12,11,10,10],
+                [0,10,11,11,12,12,12,12,12,12,12,12,11,11,10,0],
+                [0,0,10,10,11,11,12,12,12,12,11,11,10,10,0,0],
+                [0,0,0,10,10,10,11,11,11,11,10,10,10,0,0,0]
+            ]
+        };
+        
+        // Color palettes for different foods
+        const colorPalettes = {
+            sushi: {
+                1: '#ffffff', // rice
+                2: '#ff6b9d', // salmon
+                3: '#2d3436', // nori
+                4: '#ff4757'  // darker salmon
+            },
+            donut: {
+                4: '#8b4513', // donut base
+                5: '#ffb3ba', // pink frosting
+                6: '#ff69b4', // darker pink
+            },
+            icecream: {
+                7: '#d4a373', // cone
+                8: '#87ceeb', // ice cream (mint)
+                9: '#cd853f'  // cone shadow
+            },
+            pizza: {
+                10: '#f4a460', // crust
+                11: '#ff6347', // sauce
+                12: '#ffeb3b', // cheese
+                13: '#ff4500'  // pepperoni
+            }
+        };
+        
+        // Kawaii food character class
+        class KawaiiFood {
+            constructor(x, y, foodType, scale) {
+                this.x = x;
+                this.y = y;
+                this.baseY = y;
+                this.foodType = foodType;
+                this.sprite = foodSprites[foodType];
+                this.colors = colorPalettes[foodType];
+                this.scale = scale;
+                this.bouncePhase = Math.random() * Math.PI * 2;
+                this.bounceSpeed = 0.08 + Math.random() * 0.04;
+                this.squishFactor = 1;
+                this.rotation = 0;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.03;
+            }
+            
+            draw(audioLevel, bassLevel) {
+                this.bouncePhase += this.bounceSpeed * (1 + audioLevel * 2);
+                const bounce = Math.sin(this.bouncePhase) * 30 * (1 + bassLevel);
+                this.squishFactor = 1 + Math.sin(this.bouncePhase * 2) * 0.2 * (1 + bassLevel);
+                this.rotation += this.rotationSpeed * (1 + audioLevel);
+                
+                ctx.save();
+                ctx.translate(this.x, this.baseY + bounce);
+                
+                // Shadow
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.2)';
+                ctx.beginPath();
+                ctx.ellipse(0, this.sprite.length * this.scale / 2 + 10, 
+                           this.sprite[0].length * this.scale / 2 * 1.2, 
+                           6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Apply squish and rotation
+                ctx.scale(1 / this.squishFactor, this.squishFactor);
+                ctx.rotate(this.rotation);
+                
+                // Draw pixel sprite
+                for (let row = 0; row < this.sprite.length; row++) {
+                    for (let col = 0; col < this.sprite[row].length; col++) {
+                        const pixel = this.sprite[row][col];
+                        if (pixel !== 0) {
+                            ctx.fillStyle = this.colors[pixel];
+                            const px = (col - this.sprite[0].length / 2) * this.scale;
+                            const py = (row - this.sprite.length / 2) * this.scale;
+                            ctx.fillRect(px, py, this.scale, this.scale);
+                        }
+                    }
+                }
+                
+                // Kawaii face
+                const faceY = -2 * this.scale;
+                
+                // Eyes
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(-3 * this.scale, faceY, this.scale * 0.8, 0, Math.PI * 2);
+                ctx.arc(3 * this.scale, faceY, this.scale * 0.8, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Eye shine
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(-3 * this.scale + this.scale * 0.3, faceY - this.scale * 0.3, this.scale * 0.3, 0, Math.PI * 2);
+                ctx.arc(3 * this.scale + this.scale * 0.3, faceY - this.scale * 0.3, this.scale * 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Blush
+                ctx.fillStyle = 'rgba(255, 182, 193, 0.6)';
+                ctx.beginPath();
+                ctx.ellipse(-5 * this.scale, faceY + this.scale, this.scale * 1.2, this.scale * 0.8, 0, 0, Math.PI * 2);
+                ctx.ellipse(5 * this.scale, faceY + this.scale, this.scale * 1.2, this.scale * 0.8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Smile
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = this.scale * 0.3;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.arc(0, faceY, this.scale * 2, 0.3, Math.PI - 0.3);
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+        
+        // Sparkle particle
+        class Sparkle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 3;
+                this.vy = -Math.random() * 4 - 2;
+                this.life = 1;
+                this.size = 3 + Math.random() * 4;
+                this.color = color;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.3;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.15;
+                this.life -= 0.02;
+                this.rotation += this.rotationSpeed;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Star shape
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.size, -1, this.size * 2, 2);
+                ctx.fillRect(-1, -this.size, 2, this.size * 2);
+                
+                ctx.restore();
+            }
+        }
+        
+        // Confetti
+        class Confetti {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 8;
+                this.vy = -Math.random() * 8 - 3;
+                this.life = 1;
+                this.size = 4 + Math.random() * 4;
+                this.colors = ['#ff6b9d', '#ffd93d', '#6bcf7f', '#a29bfe', '#fd79a8'];
+                this.color = this.colors[Math.floor(Math.random() * this.colors.length)];
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.3;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2;
+                this.life -= 0.015;
+                this.rotation += this.rotationSpeed;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                ctx.fillStyle = this.color;
+                ctx.fillRect(-this.size / 2, -this.size / 2, this.size, this.size);
+                
+                ctx.restore();
+            }
+        }
+        
+        // Create kawaii food characters
+        const foods = [];
+        const foodTypes = ['sushi', 'donut', 'icecream', 'pizza'];
+        
+        for (let i = 0; i < 8; i++) {
+            foods.push(new KawaiiFood(
+                (canvas.width / 9) * (i + 1),
+                canvas.height / 2,
+                foodTypes[i % foodTypes.length],
+                5 + Math.random() * 2
+            ));
+        }
+        
+        const sparkles = [];
+        const confetti = [];
+        
+        // Audio setup
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let audioSource;
+        let isPlaying = false;
+        
+        function setupAudio(audioBuffer) {
+            if (audioContext) {
+                audioContext.close();
+            }
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 512;
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+            
+            audioSource = audioContext.createBufferSource();
+            audioSource.buffer = audioBuffer;
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+            audioSource.loop = true;
+            audioSource.start(0);
+            isPlaying = true;
+            
+            document.getElementById('info').textContent = '🍕 Kawaii food party in full swing! 🎉';
+        }
+        
+        // File upload
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const arrayBuffer = e.target.result;
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    ctx.decodeAudioData(arrayBuffer, setupAudio);
+                };
+                reader.readAsArrayBuffer(file);
+                document.getElementById('info').textContent = 'Preparing yummy beats...';
+            }
+        });
+        
+        // Animation loop
+        let frameCount = 0;
+        
+        function animate() {
+            requestAnimationFrame(animate);
+            frameCount++;
+            
+            // Gradient background
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#ffeaa7');
+            gradient.addColorStop(0.5, '#fab1a0');
+            gradient.addColorStop(1, '#ff7675');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            // Decorative circles
+            for (let i = 0; i < 10; i++) {
+                const x = (canvas.width / 11) * (i + 1);
+                const y = 80 + Math.sin(frameCount * 0.05 + i) * 20;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.beginPath();
+                ctx.arc(x, y, 30, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            
+            let avgFrequency = 0;
+            let bassLevel = 0;
+            
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                avgFrequency = dataArray.reduce((a, b) => a + b) / dataArray.length / 256;
+                bassLevel = dataArray.slice(0, 15).reduce((a, b) => a + b) / 15 / 256;
+                
+                // Create sparkles on beats
+                if (bassLevel > 0.6 && frameCount % 3 === 0) {
+                    const randomFood = foods[Math.floor(Math.random() * foods.length)];
+                    const sparkleColors = ['#ffd93d', '#ff6b9d', '#a29bfe', '#6bcf7f'];
+                    sparkles.push(new Sparkle(
+                        randomFood.x + (Math.random() - 0.5) * 40,
+                        randomFood.y - 40,
+                        sparkleColors[Math.floor(Math.random() * sparkleColors.length)]
+                    ));
+                }
+                
+                // Create confetti on strong beats
+                if (bassLevel > 0.75 && Math.random() > 0.85) {
+                    for (let i = 0; i < 10; i++) {
+                        confetti.push(new Confetti(
+                            canvas.width / 2 + (Math.random() - 0.5) * 200,
+                            canvas.height / 2
+                        ));
+                    }
+                }
+            }
+            
+            // Draw foods
+            foods.forEach(food => food.draw(avgFrequency, bassLevel));
+            
+            // Update and draw sparkles
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+                sparkles[i].update();
+                sparkles[i].draw();
+                if (sparkles[i].life <= 0) {
+                    sparkles.splice(i, 1);
+                }
+            }
+            
+            // Update and draw confetti
+            for (let i = confetti.length - 1; i >= 0; i--) {
+                confetti[i].update();
+                confetti[i].draw();
+                if (confetti[i].life <= 0) {
+                    confetti.splice(i, 1);
+                }
+            }
+        }
+        
+        // Handle resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            foods.forEach((food, i) => {
+                food.x = (canvas.width / 9) * (i + 1);
+                food.baseY = canvas.height / 2;
+            });
+        });
+        
+        animate();
+    </script>
+</body>
+</html>
+

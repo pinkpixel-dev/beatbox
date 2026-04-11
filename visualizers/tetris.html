@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tetris Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(180deg, #1a1a2e 0%, #16213e 100%);
+        }
+
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #controls {
+            position: absolute;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            display: flex;
+            gap: 15px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 12px 24px;
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            color: white;
+            border: 3px solid #fff;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            text-transform: uppercase;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 107, 107, 0.6);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 16px;
+            text-align: center;
+            font-weight: bold;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        #status {
+            color: white;
+            font-size: 14px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 8px 16px;
+            border-radius: 8px;
+            border: 2px solid white;
+            text-transform: uppercase;
+        }
+
+        #score {
+            position: absolute;
+            top: 100px;
+            right: 20px;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 15px 25px;
+            border-radius: 10px;
+            border: 3px solid white;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <div id="canvas-container"></div>
+    
+    <div id="controls">
+        <label for="file-input" class="btn">📁 Upload Audio</label>
+        <input type="file" id="file-input" accept="audio/*">
+        <button id="play-pause-btn" class="btn" style="display: none;">▶ Play</button>
+        <div id="status">No Audio</div>
+    </div>
+
+    <div id="score">Lines: <span id="line-count">0</span></div>
+
+    <div id="info">
+        🎮 Upload music to start the Tetris visualizer 🎮
+    </div>
+
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js"
+            }
+        }
+    </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        console.log('Three.js loaded:', THREE.REVISION);
+
+        // Scene setup
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x1a1a2e);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 10, 50);
+        camera.lookAt(0, 0, 0);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        console.log('Scene initialized');
+
+        // Audio setup
+        let audioContext, analyser, dataArray, bufferLength, audioSource;
+        let isPlaying = false;
+        let audioElement;
+        let lineCount = 0;
+
+        // Tetris colors (classic NES palette)
+        const tetrisColors = [
+            0x00f0f0, // I - Cyan
+            0xf0f000, // O - Yellow
+            0xa000f0, // T - Purple
+            0x00f000, // S - Green
+            0xf00000, // Z - Red
+            0xf0a000, // L - Orange
+            0x0000f0  // J - Blue
+        ];
+
+        // Tetromino shapes (relative block positions)
+        const tetrominoShapes = [
+            [[0,0], [1,0], [2,0], [3,0]], // I
+            [[0,0], [1,0], [0,1], [1,1]], // O
+            [[1,0], [0,1], [1,1], [2,1]], // T
+            [[1,0], [2,0], [0,1], [1,1]], // S
+            [[0,0], [1,0], [1,1], [2,1]], // Z
+            [[0,0], [0,1], [0,2], [1,2]], // L
+            [[1,0], [1,1], [1,2], [0,2]]  // J
+        ];
+
+        // Game board
+        const boardWidth = 10;
+        const boardHeight = 20;
+        const blockSize = 2.5;
+        const fallingBlocks = [];
+
+        // Create game board frame
+        function createBoardFrame() {
+            const frameGeometry = new THREE.BoxGeometry(
+                boardWidth * blockSize + 0.8,
+                boardHeight * blockSize + 0.8,
+                0.5
+            );
+            const frameMaterial = new THREE.MeshBasicMaterial({
+                color: 0x333366,
+                transparent: true,
+                opacity: 0.3,
+                side: THREE.BackSide
+            });
+            const frame = new THREE.Mesh(frameGeometry, frameMaterial);
+            frame.position.set(0, 0, -1);
+            scene.add(frame);
+
+            // Grid lines
+            const gridMaterial = new THREE.LineBasicMaterial({ color: 0x4444aa, opacity: 0.4, transparent: true });
+            
+            for (let i = 0; i <= boardWidth; i++) {
+                const geometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3((i - boardWidth/2) * blockSize, -boardHeight/2 * blockSize, 0),
+                    new THREE.Vector3((i - boardWidth/2) * blockSize, boardHeight/2 * blockSize, 0)
+                ]);
+                const line = new THREE.Line(geometry, gridMaterial);
+                scene.add(line);
+            }
+
+            for (let i = 0; i <= boardHeight; i++) {
+                const geometry = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(-boardWidth/2 * blockSize, (i - boardHeight/2) * blockSize, 0),
+                    new THREE.Vector3(boardWidth/2 * blockSize, (i - boardHeight/2) * blockSize, 0)
+                ]);
+                const line = new THREE.Line(geometry, gridMaterial);
+                scene.add(line);
+            }
+
+            console.log('Board frame created');
+        }
+
+        // Create a single Tetris block
+        function createBlock(color) {
+            const geometry = new THREE.BoxGeometry(blockSize * 0.9, blockSize * 0.9, blockSize * 0.9);
+            const material = new THREE.MeshPhongMaterial({
+                color: color,
+                emissive: color,
+                emissiveIntensity: 0.3,
+                shininess: 100,
+                specular: 0xffffff
+            });
+            const block = new THREE.Mesh(geometry, material);
+            
+            // Add edge outline
+            const edges = new THREE.EdgesGeometry(geometry);
+            const lineMaterial = new THREE.LineBasicMaterial({ color: 0xffffff, linewidth: 2 });
+            const wireframe = new THREE.LineSegments(edges, lineMaterial);
+            block.add(wireframe);
+            
+            return block;
+        }
+
+        // Create a tetromino
+        function createTetromino() {
+            const shapeIndex = Math.floor(Math.random() * tetrominoShapes.length);
+            const shape = tetrominoShapes[shapeIndex];
+            const color = tetrisColors[shapeIndex];
+            
+            const group = new THREE.Group();
+            const blocks = [];
+            
+            shape.forEach(([x, y]) => {
+                const block = createBlock(color);
+                block.position.set(x * blockSize, -y * blockSize, 0);
+                group.add(block);
+                blocks.push(block);
+            });
+            
+            // Position at top center of board
+            group.position.set(0, boardHeight/2 * blockSize, 0);
+            group.userData = {
+                blocks: blocks,
+                color: color,
+                fallSpeed: 0.08,
+                lastFall: Date.now()
+            };
+            
+            scene.add(group);
+            return group;
+        }
+
+        // Spawn tetrominoes based on audio
+        let lastSpawn = Date.now();
+        function spawnTetromino(frequency) {
+            const now = Date.now();
+            const spawnDelay = 800 - (frequency * 600);
+            
+            if (now - lastSpawn > spawnDelay && fallingBlocks.length < 15) {
+                const tetromino = createTetromino();
+                fallingBlocks.push(tetromino);
+                lastSpawn = now;
+            }
+        }
+
+        // Create particle effects
+        function createParticles() {
+            const particleCount = 150;
+            const geometry = new THREE.BufferGeometry();
+            const positions = new Float32Array(particleCount * 3);
+            const colors = new Float32Array(particleCount * 3);
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 60;
+                positions[i * 3 + 1] = (Math.random() - 0.5) * 60;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 30 - 10;
+
+                const color = new THREE.Color(tetrisColors[Math.floor(Math.random() * tetrisColors.length)]);
+                colors[i * 3] = color.r;
+                colors[i * 3 + 1] = color.g;
+                colors[i * 3 + 2] = color.b;
+            }
+
+            geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+            const material = new THREE.PointsMaterial({
+                size: 0.5,
+                vertexColors: true,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+
+            const particles = new THREE.Points(geometry, material);
+            scene.add(particles);
+            return particles;
+        }
+
+        createBoardFrame();
+        const particles = createParticles();
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.5);
+        scene.add(ambientLight);
+
+        const spotLight1 = new THREE.SpotLight(0xff00ff, 2);
+        spotLight1.position.set(-30, 30, 30);
+        scene.add(spotLight1);
+
+        const spotLight2 = new THREE.SpotLight(0x00ffff, 2);
+        spotLight2.position.set(30, 30, 30);
+        scene.add(spotLight2);
+
+        console.log('Lights added');
+
+        // File upload handling
+        document.getElementById('file-input').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                loadAudioFile(file);
+            }
+        });
+
+        document.getElementById('play-pause-btn').addEventListener('click', togglePlayPause);
+
+        function loadAudioFile(file) {
+            const url = URL.createObjectURL(file);
+            
+            if (audioElement) {
+                audioElement.pause();
+                audioElement = null;
+            }
+
+            audioElement = new Audio(url);
+            audioElement.crossOrigin = "anonymous";
+
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+
+            audioSource = audioContext.createMediaElementSource(audioElement);
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            document.getElementById('status').textContent = file.name.substring(0, 20);
+            document.getElementById('play-pause-btn').style.display = 'inline-block';
+            document.getElementById('play-pause-btn').textContent = '▶ Play';
+            isPlaying = false;
+            
+            console.log('Audio loaded:', file.name);
+        }
+
+        function togglePlayPause() {
+            if (!audioElement) return;
+
+            if (isPlaying) {
+                audioElement.pause();
+                document.getElementById('play-pause-btn').textContent = '▶ Play';
+            } else {
+                audioElement.play();
+                document.getElementById('play-pause-btn').textContent = '⏸ Pause';
+            }
+            isPlaying = !isPlaying;
+        }
+
+        // Animation loop
+        let time = 0;
+        function animate() {
+            requestAnimationFrame(animate);
+            time += 0.01;
+
+            let bass = 0, mid = 0, treble = 0;
+
+            if (analyser && isPlaying) {
+                analyser.getByteFrequencyData(dataArray);
+                
+                bass = getAverageFrequency(0, 20);
+                mid = getAverageFrequency(20, 60);
+                treble = getAverageFrequency(60, bufferLength);
+
+                // Spawn new tetrominoes
+                spawnTetromino(bass);
+            }
+
+            // Update falling blocks
+            fallingBlocks.forEach((tetromino, index) => {
+                const speedMultiplier = isPlaying ? 1 + bass * 2 : 1;
+                tetromino.position.y -= tetromino.userData.fallSpeed * speedMultiplier;
+                
+                // Rotate slightly for effect
+                tetromino.rotation.z += 0.01 * mid;
+
+                // Scale pulse with treble
+                const scalePulse = 1 + treble * 0.15;
+                tetromino.scale.set(scalePulse, scalePulse, scalePulse);
+
+                // Remove if off screen
+                if (tetromino.position.y < -boardHeight/2 * blockSize - 5) {
+                    scene.remove(tetromino);
+                    fallingBlocks.splice(index, 1);
+                    lineCount++;
+                    document.getElementById('line-count').textContent = lineCount;
+                }
+            });
+
+            // Animate particles
+            const positions = particles.geometry.attributes.position.array;
+            for (let i = 0; i < positions.length; i += 3) {
+                positions[i] += Math.sin(time + i) * 0.05;
+                positions[i + 1] += Math.cos(time + i) * 0.05;
+                positions[i + 2] += Math.sin(time * 2 + i) * 0.03;
+            }
+            particles.geometry.attributes.position.needsUpdate = true;
+            particles.rotation.y += 0.001;
+
+            // Camera subtle movement
+            camera.position.x = Math.sin(time * 0.2) * 3;
+            camera.lookAt(0, 0, 0);
+
+            // Lighting effects
+            spotLight1.intensity = 2 + bass * 2;
+            spotLight2.intensity = 2 + treble * 2;
+
+            renderer.render(scene, camera);
+        }
+
+        function getAverageFrequency(start, end) {
+            let sum = 0;
+            const count = end - start;
+            for (let i = start; i < end; i++) {
+                sum += dataArray[i];
+            }
+            return sum / count / 255;
+        }
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // Start animation
+        console.log('Starting animation loop');
+        animate();
+    </script>
+</body>
+</html>

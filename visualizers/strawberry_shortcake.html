@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Strawberry Shortcake Visualizer — Deluxe</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Inter, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; }
+    #canvas { position: absolute; inset: 0; display: block; z-index: 1; background: linear-gradient(135deg, #3a0d2a 0%, #8a1f4d 55%, #bf2b6e 100%); }
+    /* Center intro */
+    #upload-container { position: absolute; inset: 0; display: grid; place-items: center; z-index: 10; transition: opacity .5s ease; }
+    .card { backdrop-filter: blur(8px); background: linear-gradient(180deg, rgba(255,255,255,.85), rgba(255,255,255,.7)); border: 2px solid #ffd1df; box-shadow: 0 20px 60px rgba(255, 92, 138, .25), inset 0 0 0 4px #fff; }
+    /* Hide native file input */
+    #audio-file { position: absolute; width: .1px; height: .1px; opacity: 0; pointer-events: none; }
+    .bake-btn { cursor: pointer; border-radius: 9999px; border: 4px solid #FDF7FA; background: linear-gradient(135deg, #ff5c8a, #ff8baa); color: white; font-weight: 800; letter-spacing: .5px; box-shadow: 0 12px 30px rgba(255,92,138,.4); transition: transform .12s ease, box-shadow .12s ease; }
+    .bake-btn:hover { transform: translateY(-1px) scale(1.03); box-shadow: 0 16px 36px rgba(255,92,138,.55); }
+    .bake-btn:active { transform: translateY(0) scale(.99); }
+    .note { font-weight: 700; color: #d60027; text-shadow: 0 2px 10px rgba(255,255,255,.8); }
+  </style>
+</head>
+<body class="bg-pink-50">
+  <canvas id="canvas"></canvas>
+
+  <div id="upload-container" class="">
+    <div class="card rounded-3xl p-8 md:p-10 max-w-xl mx-auto text-center">
+      <h1 class="text-3xl md:text-4xl font-black tracking-tight text-rose-500 drop-shadow-sm">Strawberry Shortcake</h1>
+      <p class="mt-2 text-rose-700/80">Drop in a track and watch the cake assemble itself — berries, cream, sprinkles, the whole bakery flex.</p>
+      <input id="audio-file" type="file" accept="audio/*" />
+      <label for="audio-file" class="bake-btn inline-block mt-6 px-8 py-4 text-lg">🍓 Bake the Mix!</label>
+      <p id="loading-text" class="note mt-4 hidden">Whipping up the shortcake…</p>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * Strawberry Shortcake Visualizer — Deluxe
+     *
+     * Upgrades:
+     *  - Performance: canvas size set only on resize; reuse gradients; batched draws
+     *  - Theme layers:
+     *      • Plate + cake rings (sponge + cream) pulse with bass
+     *      • Frosting swirls (midrange) with glow
+     *      • Sprinkles & sugar sparkles (treble)
+     *      • Flying strawberry sprites on peaks
+     *  - Cute bakery palette & glow
+     */
+
+    const TAU = Math.PI * 2;
+
+    const palette = {
+      strawberry: '#FF5C8A',  // main pink
+      strawberryDeep: '#D60027', // berry red
+      cream: '#FFF9FC',        // whipped cream
+      creamWarm: '#FFF1F6',    // warm cream
+      sponge: '#F6D3A8',       // cake sponge
+      leaf: '#90EE90',         // minty leaf
+      sugar: '#FFFFFF',
+      jam: '#FF7A9F'
+    };
+
+    // DOM
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const uploadContainer = document.getElementById('upload-container');
+    const audioInput = document.getElementById('audio-file');
+    const loadingText = document.getElementById('loading-text');
+
+    // Audio
+    let audioContext, analyser, source, audioEl;
+    const fftSize = 1024; // finer resolution for smoother motion
+    let dataArray, bufferLength;
+
+    // State
+    const sprinkles = [];
+    const sparkles = [];
+    const strawberries = [];
+
+    // Cached geometry
+    let W = 0, H = 0, CX = 0, CY = 0, R = 0;
+
+    // Gradients cache
+    const gradients = {};
+
+    function resize() {
+      const { innerWidth, innerHeight } = window;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      canvas.width = Math.floor(innerWidth * dpr);
+      canvas.height = Math.floor(innerHeight * dpr);
+      canvas.style.width = innerWidth + 'px';
+      canvas.style.height = innerHeight + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      W = innerWidth; H = innerHeight; CX = W/2; CY = H/2; R = Math.min(W, H) * 0.42;
+      gradients.plate = makePlateGradient();
+      gradients.cream = makeCreamGradient();
+    }
+
+    function makePlateGradient(){
+      const g = ctx.createRadialGradient(CX, CY, R*0.1, CX, CY, R*1.25);
+      g.addColorStop(0, '#5a1431');   // deep rose center
+      g.addColorStop(0.5, '#7d1841'); // rich berry mid
+      g.addColorStop(1, '#1a0912');   // dark vignette edges
+      return g;
+    }
+
+    function makeCreamGradient(){
+      const g = ctx.createRadialGradient(CX, CY, 0, CX, CY, R*0.25);
+      g.addColorStop(0, palette.cream);
+      g.addColorStop(0.55, palette.creamWarm);
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      return g;
+    }
+
+    // Sprinkle confetti (little rectangular sugar bits)
+    class Sprinkle {
+      constructor(x, y, hue) {
+        this.x = x; this.y = y;
+        this.vx = (Math.random()-0.5) * 2.6;
+        this.vy = (Math.random()-0.5) * 2.6 - 0.6;
+        this.w = 1 + Math.random()*2;
+        this.h = this.w * (1.6 + Math.random()*0.8);
+        this.alpha = 1;
+        this.rot = Math.random()*TAU; this.vr = (Math.random()-0.5) * 0.15;
+        this.color = hue || (Math.random() < 0.6 ? palette.strawberryDeep : palette.cream);
+        this.life = 60 + Math.random()*50;
+      }
+      step(){
+        this.life--; if(this.life<=0) this.alpha -= 0.05;
+        this.x += this.vx; this.y += this.vy; this.vy += 0.03; this.vx *= 0.995; this.rot += this.vr;
+      }
+      draw(){
+        if(this.alpha <= 0) return false;
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.rot);
+        ctx.fillStyle = this.color;
+        ctx.fillRect(-this.w/2, -this.h/2, this.w, this.h);
+        ctx.restore();
+        return this.alpha>0;
+      }
+    }
+
+    // Sparkle sugar (tiny glints)
+    class Sparkle {
+      constructor(x, y){
+        this.x=x; this.y=y; this.r=0.5+Math.random()*1.2; this.alpha=1; this.life=30+Math.random()*20;
+      }
+      step(){ this.life--; this.alpha = Math.max(0, this.life/40); }
+      draw(){
+        if(this.alpha<=0) return false;
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.fillStyle = palette.sugar;
+        ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, TAU); ctx.fill();
+        ctx.restore();
+        return this.alpha>0;
+      }
+    }
+
+    // Strawberry sprite (heart-ish body + leaf cap)
+    class Strawberry {
+      constructor(x, y, scale, speed){
+        this.x=x; this.y=y; this.scale=scale|| (0.6+Math.random()*0.8);
+        const angle = Math.random()*TAU;
+        const v = speed || (1.3 + Math.random()*1.2);
+        this.vx = Math.cos(angle)*v; this.vy = Math.sin(angle)*v - 0.6;
+        this.rot = Math.random()*TAU; this.vr=(Math.random()-0.5)*0.02;
+        this.alpha = 1; this.life = 200 + Math.random()*120;
+      }
+      step(){
+        this.life--; if(this.life<80) this.alpha -= 0.01;
+        this.x += this.vx; this.y += this.vy; this.vy += 0.02; this.rot += this.vr;
+      }
+      draw(){
+        if(this.alpha<=0) return false;
+        ctx.save();
+        ctx.globalAlpha = this.alpha;
+        ctx.translate(this.x, this.y); ctx.rotate(this.rot); ctx.scale(this.scale, this.scale);
+        // body — rounded triangle/heart-like
+        ctx.fillStyle = palette.strawberry;
+        ctx.beginPath();
+        ctx.moveTo(0, -14);
+        ctx.bezierCurveTo(12, -22, 22, -2, 0, 16);
+        ctx.bezierCurveTo(-22, -2, -12, -22, 0, -14);
+        ctx.fill();
+        // seeds
+        ctx.fillStyle = '#ffe8a5';
+        for(let i=-8;i<=8;i+=4){
+          for(let j=-6;j<=8;j+=4){
+            if(Math.random()<0.9){ ctx.beginPath(); ctx.ellipse(i, j, 1.2, 2, 0, 0, TAU); ctx.fill(); }
+          }
+        }
+        // leaf cap
+        ctx.fillStyle = palette.leaf;
+        ctx.beginPath();
+        for(let i=0;i<5;i++){
+          const a = (i/5)*TAU; const rx = Math.cos(a)*8; const ry = Math.sin(a)*4; 
+          ctx.quadraticCurveTo(rx, -18, 0, -14);
+        }
+        ctx.fill();
+        ctx.restore();
+        return this.alpha>0;
+      }
+    }
+
+    function setupAudioNodes(el){
+      audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      analyser = audioContext.createAnalyser();
+      analyser.fftSize = fftSize;
+      bufferLength = analyser.frequencyBinCount; // 512
+      dataArray = new Uint8Array(bufferLength);
+      source = audioContext.createMediaElementSource(el);
+      source.connect(analyser);
+      analyser.connect(audioContext.destination);
+    }
+
+    audioInput.addEventListener('change', (e)=>{
+      const file = e.target.files && e.target.files[0];
+      if(!file) return;
+      loadingText.classList.remove('hidden');
+      const url = URL.createObjectURL(file);
+      if(audioEl) { try { audioEl.pause(); } catch(_){} }
+      audioEl = new Audio(url);
+      audioEl.crossOrigin = 'anonymous';
+      audioEl.addEventListener('loadeddata', () => {
+        setupAudioNodes(audioEl);
+        audioEl.play().catch(console.warn);
+        uploadContainer.style.opacity = '0';
+        setTimeout(()=>{ uploadContainer.style.display = 'none'; }, 500);
+        loadingText.classList.add('hidden');
+        animate();
+      });
+      audioEl.addEventListener('error', () => { loadingText.textContent = 'Error loading audio'; });
+    });
+
+    // Helpers for bands
+    function bandAvg(arr, start, end){
+      let s = 0; const len = end-start; for(let i=start;i<end;i++) s += arr[i];
+      return (s/len) / 255;
+    }
+
+    // Main draw
+    let lastKick = 0;
+    function animate(){
+      requestAnimationFrame(animate);
+      if(!analyser) return;
+
+      analyser.getByteFrequencyData(dataArray);
+
+      // Derived metrics
+      const bass = bandAvg(dataArray, 0, 12);                 // kick, sub
+      const mids = bandAvg(dataArray, 12, Math.floor(bufferLength*0.35));
+      const highs = bandAvg(dataArray, Math.floor(bufferLength*0.55), bufferLength);
+      const vol = bandAvg(dataArray, 0, bufferLength);        // overall loudness
+
+      // BACKDROP: plate vignette
+      ctx.clearRect(0,0,W,H);
+      ctx.save();
+      ctx.fillStyle = gradients.plate; ctx.fillRect(0,0,W,H);
+      // add subtle dark vignette so the central glow pops
+      const vg = ctx.createRadialGradient(CX, CY, R*0.6, CX, CY, Math.max(W,H));
+      vg.addColorStop(0, 'rgba(0,0,0,0)');
+      vg.addColorStop(1, 'rgba(0,0,0,0.28)');
+      ctx.fillStyle = vg; ctx.fillRect(0,0,W,H);
+      ctx.restore();
+
+      // PLATE RIM
+      ctx.save();
+      ctx.translate(CX, CY);
+      const rimR = R*1.02 + Math.sin(perfNow()*0.0015)*2;
+      ctx.lineWidth = 10; ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.beginPath(); ctx.arc(0,0,rimR,0,TAU); ctx.stroke();
+      ctx.restore();
+
+      // CAKE BASE LAYERS (sponge + cream) pulse with bass
+      const cakeR = R*0.72 + bass*28;
+      // Sponge ring
+      ring(CX, CY, cakeR, 28, palette.sponge, 0.4);
+      // Cream ring on top
+      ring(CX, CY, cakeR*0.82, 36, palette.cream, 0.85);
+
+      // FROSTING SWIRLS (mids)
+      frostingSwirls(CX, CY, R*0.55 + mids*24, 8, mids);
+
+      // JAM GLASS (subtle glossy glaze)
+      jamGloss(CX, CY, R*0.48 + bass*16, vol);
+
+      // CENTRAL CREAM DOLLOP (bass)
+      creamDollop(CX, CY, R*0.18 + bass*26);
+
+      // SPRINKLES (highs)
+      if(highs > 0.25){
+        const n = Math.floor(highs*12);
+        for(let i=0;i<n;i++) sprinkles.push(new Sprinkle(CX + (Math.random()-0.5)*40, CY + (Math.random()-0.5)*40));
+        for(let i=0;i<n;i++) sparkles.push(new Sparkle(CX + (Math.random()-0.5)*cakeR*1.4, CY + (Math.random()-0.5)*cakeR*1.4));
+      }
+
+      // STRAWBERRY PEAK POPS (kick detect)
+      const now = performance.now();
+      const kick = bass > 0.42 && (now - lastKick) > 140; // rate-limit new berries
+      if(kick){
+        lastKick = now;
+        const n = 1 + (Math.random()<0.5);
+        for(let i=0;i<n;i++) strawberries.push(new Strawberry(CX, CY, 0.9+Math.random()*0.8, 1.6+vol*2.2));
+      }
+
+      // Update/draw dynamic bits (order back->front)
+      batchDraw(sprinkles);
+      batchDraw(strawberries);
+      batchDraw(sparkles);
+
+      // FLAIR: rotating sugar halo
+      sugarHalo(CX, CY, R*0.95, highs, vol);
+    }
+
+    function perfNow(){ return performance.now(); }
+
+    function ring(x,y,r, w, color, alpha){
+      ctx.save(); ctx.globalAlpha = alpha==null?1:alpha; ctx.lineWidth = w; ctx.strokeStyle = color;
+      ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.stroke(); ctx.restore();
+    }
+
+    function frostingSwirls(x,y, baseR, arms, energy){
+      ctx.save();
+      ctx.lineCap = 'round';
+      for(let i=0;i<arms;i++){
+        const t = perfNow()*0.001 + i*0.7;
+        const r = baseR + Math.sin(t*2 + i)*10 + energy*22;
+        const a0 = (i/arms)*TAU + t*0.35;
+        const a1 = a0 + 0.6 + energy*0.8;
+        ctx.strokeStyle = palette.cream;
+        ctx.lineWidth = 8 + energy*10;
+        ctx.globalAlpha = 0.6 + energy*0.3;
+        ctx.beginPath(); ctx.arc(x,y,r,a0,a1); ctx.stroke();
+        // outline jam accent
+        ctx.strokeStyle = palette.jam; ctx.globalAlpha = 0.35; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(x,y,r+6,a0+0.05,a1-0.05); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function jamGloss(x,y,r, loud){
+      ctx.save();
+      const g = ctx.createRadialGradient(x, y, r*0.2, x, y, r*1.05);
+      g.addColorStop(0, 'rgba(255,122,159,0.18)');
+      g.addColorStop(0.8, 'rgba(255,122,159,0.06)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      // glossy highlight sweep
+      const sweep = (perfNow()*0.0008) % 1;
+      ctx.globalAlpha = 0.12 + loud*0.1; ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.ellipse(x - r*0.2 + sweep*r*0.8, y - r*0.25, r*0.5, r*0.18, -0.5, 0, TAU);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function creamDollop(x,y,r){
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,255,255,0.95)'; ctx.shadowBlur = 40;
+      ctx.fillStyle = gradients.cream;
+      ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.fill();
+      ctx.shadowBlur = 0;
+      // little peak
+      ctx.globalAlpha = 0.9; ctx.fillStyle = palette.cream;
+      ctx.beginPath(); ctx.ellipse(x - r*0.15, y - r*0.25, r*0.35, r*0.18, -0.45, 0, TAU); ctx.fill();
+      ctx.restore();
+    }
+
+    function sugarHalo(x,y,r, highs, vol){
+      ctx.save();
+      const t = perfNow()*0.0012;
+      const dash = 10 + highs*40;
+      ctx.setLineDash([dash, dash]);
+      ctx.lineDashOffset = -t*120;
+      ctx.globalAlpha = 0.25 + vol*0.2;
+      ctx.strokeStyle = palette.cream; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(x,y,r,0,TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    function batchDraw(arr){
+      for(let i=arr.length-1;i>=0;i--){
+        const it = arr[i];
+        it.step();
+        if(!it.draw()) arr.splice(i,1);
+      }
+    }
+
+    // Init
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>

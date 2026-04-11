@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bubble Waveform Audio Visualizer</title>
+  <style>
+    :root {
+      --bg1: #0a051e;
+      --bg2: #050a19;
+      --accent: #00c8ff;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #000;
+      display: grid;
+      /* Changed to use the whole screen without centering structure */
+      place-items: center;
+      height: 100vh;
+      width: 100vw;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      color: #eef3ff;
+    }
+    /* Updated canvas styles for full-screen */
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+      /* Removed box effect styles */
+      box-shadow: none;
+      border-radius: 0;
+      outline: none;
+      background: radial-gradient(1000px 750px at 30% 20%, rgba(0, 200, 255, 0.04), transparent 50%),
+                  linear-gradient(135deg, rgba(255,0,150,0.03), rgba(0,200,255,0.01));
+    }
+    .title {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: rgba(255, 255, 255, 0.75);
+      font-size: 13px;
+      letter-spacing: 2px;
+      text-shadow: 0 0 10px rgba(0, 200, 255, 0.8);
+      z-index: 10;
+      user-select: none;
+    }
+    .controls {
+      position: fixed;
+      inset: auto auto 16px 16px;
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      z-index: 20;
+      background: rgba(10, 10, 22, 0.7);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 14px;
+      padding: 10px 12px;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+      align-items: center;
+    }
+    .btn, .file-label {
+      appearance: none;
+      border: 1px solid rgba(255,255,255,0.15);
+      background: linear-gradient(180deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02));
+      color: #e9f2ff;
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform .08s ease, border-color .2s ease, box-shadow .2s ease;
+    }
+    .btn:hover, .file-label:hover { border-color: rgba(255,255,255,0.28); box-shadow: 0 0 0 3px rgba(0,200,255,0.15); }
+    .btn:active { transform: translateY(1px); }
+    .file-input { display: none; }
+    .hint { font-size: 11px; opacity: .7; }
+    .range { accent-color: var(--accent); }
+    .drop-hint {
+      position: fixed;
+      inset: 0;
+      display: none;
+      place-items: center;
+      background: rgba(0, 180, 255, 0.08);
+      border: 2px dashed rgba(0, 200, 255, 0.35);
+      color: #cfefff;
+      font-weight: 600;
+      letter-spacing: 1px;
+      z-index: 50;
+    }
+    .show { display: grid; }
+    #player { display:none; }
+  </style>
+</head>
+<body>
+  <div class="title">BUBBLE WAVEFORM AUDIO VISUALIZER</div>
+  <canvas id="visualizer"></canvas>
+
+  <!-- Controls overlay -->
+  <div class="controls">
+    <label class="file-label" for="file">Upload Audio</label>
+    <input id="file" class="file-input" type="file" accept="audio/*" />
+    <button id="play" class="btn" disabled>Play ▶</button>
+    <button id="pause" class="btn" disabled>Pause ⏸</button>
+    <label class="hint" for="vol">Vol</label>
+    <input id="vol" class="range" type="range" min="0" max="1" step="0.01" value="0.9" />
+    <span class="hint">or drag & drop a file anywhere</span>
+  </div>
+
+  <!-- Drag & drop hint -->
+  <div id="drop" class="drop-hint">Drop your audio file to visualize</div>
+
+  <!-- Hidden audio element so we can use MediaElementSource and let the browser handle formats -->
+  <audio id="player" crossorigin="anonymous"></audio>
+
+  <script>
+    // ===== Canvas setup =====
+    const canvas = document.getElementById('visualizer');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Use full window dimensions for full-screen effect
+      const cssW = window.innerWidth;
+      const cssH = window.innerHeight;
+
+      canvas.style.width = cssW + 'px';
+      canvas.style.height = cssH + 'px';
+      canvas.width = Math.floor(cssW * dpr);
+      canvas.height = Math.floor(cssH * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    // Initialize size and listen for window resize
+    resize();
+    window.addEventListener('resize', resize);
+
+    // ===== Audio / Analyser setup =====
+    const player = document.getElementById('player');
+    const fileInput = document.getElementById('file');
+    const btnPlay = document.getElementById('play');
+    const btnPause = document.getElementById('pause');
+    const vol = document.getElementById('vol');
+    const drop = document.getElementById('drop');
+
+    let audioCtx, analyser, sourceNode, dataArray, usingReal = false;
+
+    function ensureAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AC();
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 1024; // fine-grained
+        analyser.smoothingTimeConstant = 0.85;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+      }
+    }
+
+    async function wireUpPlayer() {
+      ensureAudioCtx();
+      if (sourceNode) {
+        try { sourceNode.disconnect(); } catch {}
+      }
+      sourceNode = audioCtx.createMediaElementSource(player);
+      sourceNode.connect(analyser);
+      sourceNode.connect(audioCtx.destination); // so we can hear it
+      usingReal = true;
+      btnPlay.disabled = false;
+      btnPause.disabled = false;
+    }
+
+    // Load file helper
+    function loadFile(file) {
+      const url = URL.createObjectURL(file);
+      player.src = url;
+      player.load();
+      player.oncanplay = async () => {
+        await audioCtx?.resume();
+        player.play();
+      };
+      wireUpPlayer();
+    }
+
+    // UI events
+    fileInput.addEventListener('change', (e) => {
+      const f = e.target.files?.[0];
+      if (f) loadFile(f);
+    });
+
+    btnPlay.addEventListener('click', async () => {
+      ensureAudioCtx();
+      await audioCtx.resume();
+      if (!sourceNode) wireUpPlayer();
+      player.play();
+    });
+    btnPause.addEventListener('click', () => player.pause());
+    vol.addEventListener('input', () => { player.volume = Number(vol.value); });
+
+    // Drag & drop
+    ['dragenter', 'dragover'].forEach(ev => document.addEventListener(ev, (e) => { e.preventDefault(); drop.classList.add('show'); }));
+    ['dragleave', 'drop'].forEach(ev => document.addEventListener(ev, (e) => { e.preventDefault(); if (ev === 'drop') {
+      const f = e.dataTransfer?.files?.[0];
+      if (f && f.type.startsWith('audio/')) loadFile(f);
+    } drop.classList.remove('show'); }));
+
+    // ===== Visual state =====
+    // Fallback simulated data if no audio yet (keeps the scene alive)
+    let frequencyData = new Array(512).fill(0);
+    function simulateAudio() {
+      for (let i = 0; i < frequencyData.length; i++) {
+        let base = Math.sin(Date.now() * 0.001 + i * 0.08) * 0.5 + 0.5;
+        if (i < 32) base *= 1.5;
+        if (i > 400) base *= 0.7;
+        base += Math.sin(Date.now() * 0.002) * 0.2;
+        base += Math.random() * 0.08;
+        frequencyData[i] = Math.max(0, Math.min(1, base)) * 255;
+      }
+    }
+
+    class LiquidParticle {
+      constructor(x, y, size, color) {
+        this.x = x; this.y = y; this.size = size; this.baseSize = size; this.color = color;
+        this.vx = (Math.random() - 0.5) * 1.8;
+        this.vy = (Math.random() - 0.5) * 1.8;
+        this.life = 1; this.decay = 0.004 + Math.random() * 0.006;
+        this.angle = Math.random() * Math.PI * 2;
+        this.angularVelocity = (Math.random() - 0.5) * 0.08;
+      }
+      update(frequency) {
+        const idx = Math.floor((this.x / canvas.clientWidth) * frequency.length);
+        const amp = frequency[idx % frequency.length] / 255;
+        this.size = this.baseSize + amp * 28;
+        this.vy -= amp * 0.45;
+        this.vx += (Math.random() - 0.5) * 0.45;
+        this.x += this.vx; this.y += this.vy;
+        if (this.x < 0 || this.x > canvas.clientWidth) this.vx *= -0.85;
+        if (this.y < 0 || this.y > canvas.clientHeight) this.vy *= -0.85;
+        this.x = Math.max(0, Math.min(canvas.clientWidth, this.x));
+        this.y = Math.max(0, Math.min(canvas.clientHeight, this.y));
+        this.angle += this.angularVelocity; this.life -= this.decay;
+      }
+      draw(ctx) {
+        ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.angle);
+        const g = ctx.createRadialGradient(0,0,0, 0,0,this.size);
+        g.addColorStop(0, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, ${this.life})`);
+        g.addColorStop(1, `rgba(${this.color.r}, ${this.color.g}, ${this.color.b}, 0)`);
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0,0,this.size,0,Math.PI*2); ctx.fill();
+        const inner = ctx.createRadialGradient(0,0,0, 0,0,this.size*0.7);
+        inner.addColorStop(0, `rgba(255,255,255, ${this.life * 0.5})`);
+        inner.addColorStop(1, 'rgba(255,255,255, 0)');
+        ctx.fillStyle = inner; ctx.beginPath(); ctx.arc(0,0,this.size*0.7,0,Math.PI*2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    function hslToRgb(h, s, l) {
+      h /= 360; s /= 100; l /= 100; let r, g, b;
+      if (s === 0) { r=g=b=l; }
+      else {
+        const hue2rgb = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1/6) return p + (q - p) * 6 * t; if (t < 1/2) return q; if (t < 2/3) return p + (q - p) * (2/3 - t) * 6; return p; };
+        const q = l < 0.5 ? l * (1 + s) : l + s - l * s; const p = 2 * l - q;
+        r = hue2rgb(p, q, h + 1/3); g = hue2rgb(p, q, h); b = hue2rgb(p, q, h - 1/3);
+      }
+      return { r: Math.round(r*255), g: Math.round(g*255), b: Math.round(b*255) };
+    }
+
+    const particles = [];
+    const particleCount = 160;
+    function resetParticles() {
+      particles.length = 0;
+      for (let i = 0; i < particleCount; i++) {
+        const x = Math.random() * canvas.clientWidth;
+        const y = Math.random() * canvas.clientHeight;
+        const size = 5 + Math.random() * 16;
+        const hue = (i * 10 + Date.now() * 0.01) % 360;
+        const color = hslToRgb(hue, 85 + Math.random()*10, 60 + Math.random()*18);
+        particles.push(new LiquidParticle(x, y, size, color));
+      }
+    }
+    resetParticles();
+
+    function drawBackground() {
+      const g = ctx.createLinearGradient(0, 0, canvas.clientWidth, canvas.clientHeight);
+      g.addColorStop(0, 'rgba(10, 5, 30, 0.85)');
+      g.addColorStop(1, 'rgba(5, 10, 25, 0.92)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    }
+
+    function drawLiquidMesh(freq) {
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.clientHeight / 2);
+      for (let i = 0; i <= canvas.clientWidth; i += 10) {
+        const idx = Math.floor((i / canvas.clientWidth) * freq.length);
+        const amp = freq[idx % freq.length] / 255;
+        const y = canvas.clientHeight / 2 + Math.sin(i * 0.02 + Date.now() * 0.002) * amp * 100;
+        ctx.lineTo(i, y);
+      }
+      ctx.lineTo(canvas.clientWidth, canvas.clientHeight);
+      ctx.lineTo(0, canvas.clientHeight);
+      ctx.closePath();
+      const mg = ctx.createLinearGradient(0, 0, 0, canvas.clientHeight);
+      mg.addColorStop(0, 'rgba(0, 200, 255, 0.3)');
+      mg.addColorStop(0.5, 'rgba(100, 50, 255, 0.22)');
+      mg.addColorStop(1, 'rgba(255, 0, 150, 0.12)');
+      ctx.fillStyle = mg; ctx.fill();
+      ctx.shadowColor = 'rgba(0,200,255,0.5)';
+      ctx.shadowBlur = 20; ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.stroke(); ctx.shadowBlur = 0;
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      // Get frequency data
+      if (usingReal && analyser) {
+        analyser.getByteFrequencyData(dataArray);
+        frequencyData = dataArray;
+      } else {
+        simulateAudio();
+      }
+      // Render
+      drawBackground();
+      particles.forEach(p => {
+        p.update(frequencyData);
+        p.draw(ctx);
+        if (p.life <= 0) {
+          const x = Math.random() * canvas.clientWidth;
+          const y = Math.random() * canvas.clientHeight;
+          const size = 5 + Math.random() * 16;
+          const hue = (Math.random() * 360 + Date.now() * 0.01) % 360;
+          const color = hslToRgb(hue, 85 + Math.random()*10, 60 + Math.random()*18);
+          Object.assign(p, { x, y, size, baseSize: size, color, vx: (Math.random()-0.5)*1.8, vy: (Math.random()-0.5)*1.8, life: 1, decay: 0.004 + Math.random()*0.006, angle: Math.random()*Math.PI*2, angularVelocity: (Math.random()-0.5)*0.08 });
+        }
+      });
+      drawLiquidMesh(frequencyData);
+    }
+
+    animate();
+  </script>
+</body>
+</html>

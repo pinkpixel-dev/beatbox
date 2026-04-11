@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Candy Shop Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            overflow: hidden;
+            background: linear-gradient(135deg, #ffd1dc 0%, #ffb3d9 25%, #d4a5ff 50%, #a8d8ff 75%, #ffd1dc 100%);
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+        }
+        
+        canvas {
+            display: block;
+        }
+        
+        #controls {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+            text-align: center;
+        }
+        
+        #uploadBtn {
+            padding: 18px 40px;
+            font-size: 20px;
+            font-family: 'Comic Sans MS', 'Arial Rounded MT Bold', sans-serif;
+            font-weight: bold;
+            cursor: pointer;
+            background: linear-gradient(135deg, #ff69eb 0%, #ffb347 50%, #69e8ff 100%);
+            color: white;
+            border: 4px solid #fff;
+            border-radius: 50px;
+            box-shadow: 0 8px 25px rgba(255, 105, 235, 0.5);
+            transition: all 0.3s ease;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        
+        #uploadBtn:hover {
+            transform: translateY(-5px) scale(1.05);
+            box-shadow: 0 12px 35px rgba(255, 105, 235, 0.7);
+        }
+        
+        #uploadBtn:active {
+            transform: translateY(-2px) scale(1.02);
+        }
+        
+        #fileInput {
+            display: none;
+        }
+        
+        #info {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            background: linear-gradient(135deg, #ff69eb 0%, #ffb347 100%);
+            padding: 15px 30px;
+            border-radius: 30px;
+            font-size: 18px;
+            border: 3px solid #fff;
+            text-align: center;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div id="controls">
+        <button id="uploadBtn">🍭 Upload Audio 🍬</button>
+        <input type="file" id="fileInput" accept="audio/*">
+    </div>
+    
+    <div id="info">Upload a sweet tune to start the candy party! 🎵🍭</div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        // Candy colors - pastel rainbow
+        const candyColors = [
+            '#ff69eb', // Pink
+            '#ffb347', // Orange
+            '#ffd700', // Yellow
+            '#90ee90', // Mint green
+            '#87ceeb', // Sky blue
+            '#da70d6', // Orchid
+            '#ff6b9d'  // Bubblegum
+        ];
+        
+        // Lollipop class
+        class Lollipop {
+            constructor(x, y, size, colorIndex) {
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.colorIndex = colorIndex;
+                this.rotation = 0;
+                this.rotationSpeed = 0.05 + Math.random() * 0.05;
+                this.bobPhase = Math.random() * Math.PI * 2;
+                this.bobSpeed = 0.03 + Math.random() * 0.02;
+            }
+            
+            draw(audioLevel) {
+                ctx.save();
+                ctx.translate(this.x, this.y + Math.sin(this.bobPhase) * 10);
+                
+                // Pulse with audio
+                const scale = 1 + audioLevel * 0.3;
+                ctx.scale(scale, scale);
+                ctx.rotate(this.rotation);
+                
+                // Draw swirl lollipop
+                const numSwirls = 8;
+                for (let i = 0; i < numSwirls; i++) {
+                    const angle = (i / numSwirls) * Math.PI * 2;
+                    const color1 = candyColors[(this.colorIndex + i) % candyColors.length];
+                    const color2 = candyColors[(this.colorIndex + i + 1) % candyColors.length];
+                    
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.arc(0, 0, this.size, angle, angle + Math.PI / (numSwirls / 2));
+                    ctx.lineTo(0, 0);
+                    
+                    const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, this.size);
+                    gradient.addColorStop(0, color1);
+                    gradient.addColorStop(1, color2);
+                    ctx.fillStyle = gradient;
+                    ctx.fill();
+                    
+                    // White highlights
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.lineWidth = 2;
+                    ctx.stroke();
+                }
+                
+                // Lollipop stick
+                ctx.fillStyle = '#fff';
+                ctx.fillRect(-5, this.size - 10, 10, 60);
+                ctx.strokeStyle = '#ddd';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(-5, this.size - 10, 10, 60);
+                
+                // Shine effect
+                ctx.beginPath();
+                ctx.arc(-this.size / 3, -this.size / 3, this.size / 4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+                ctx.fill();
+                
+                ctx.restore();
+                
+                this.rotation += this.rotationSpeed * (1 + audioLevel);
+                this.bobPhase += this.bobSpeed;
+            }
+        }
+        
+        // Gummy Bear class
+        class GummyBear {
+            constructor(x, y, size, color) {
+                this.x = x;
+                this.y = y;
+                this.size = size;
+                this.color = color;
+                this.bouncePhase = Math.random() * Math.PI * 2;
+                this.bounceSpeed = 0.08;
+                this.squishFactor = 1;
+            }
+            
+            draw(audioLevel) {
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                
+                // Bounce and squish with audio
+                const bounce = Math.sin(this.bouncePhase) * 15 * (1 + audioLevel);
+                this.squishFactor = 1 + Math.sin(this.bouncePhase * 2) * 0.1 * (1 + audioLevel * 0.5);
+                
+                ctx.translate(0, -bounce);
+                ctx.scale(1 / this.squishFactor, this.squishFactor);
+                
+                // Body
+                ctx.beginPath();
+                ctx.ellipse(0, 0, this.size, this.size * 1.2, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+                
+                // Head
+                ctx.beginPath();
+                ctx.arc(0, -this.size * 0.8, this.size * 0.7, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.stroke();
+                
+                // Ears
+                ctx.beginPath();
+                ctx.arc(-this.size * 0.5, -this.size * 1.1, this.size * 0.3, 0, Math.PI * 2);
+                ctx.arc(this.size * 0.5, -this.size * 1.1, this.size * 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.stroke();
+                
+                // Arms
+                ctx.beginPath();
+                ctx.ellipse(-this.size * 0.8, this.size * 0.3, this.size * 0.3, this.size * 0.6, -0.3, 0, Math.PI * 2);
+                ctx.ellipse(this.size * 0.8, this.size * 0.3, this.size * 0.3, this.size * 0.6, 0.3, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.stroke();
+                
+                // Legs
+                ctx.beginPath();
+                ctx.ellipse(-this.size * 0.4, this.size * 1.4, this.size * 0.35, this.size * 0.5, 0, 0, Math.PI * 2);
+                ctx.ellipse(this.size * 0.4, this.size * 1.4, this.size * 0.35, this.size * 0.5, 0, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.stroke();
+                
+                // Eyes
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(-this.size * 0.25, -this.size * 0.85, this.size * 0.12, 0, Math.PI * 2);
+                ctx.arc(this.size * 0.25, -this.size * 0.85, this.size * 0.12, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.arc(-this.size * 0.25, -this.size * 0.85, this.size * 0.06, 0, Math.PI * 2);
+                ctx.arc(this.size * 0.25, -this.size * 0.85, this.size * 0.06, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Smile
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, -this.size * 0.65, this.size * 0.3, 0.2, Math.PI - 0.2);
+                ctx.stroke();
+                
+                // Shine
+                ctx.beginPath();
+                ctx.ellipse(-this.size * 0.3, -this.size * 0.3, this.size * 0.25, this.size * 0.35, -0.3, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.fill();
+                
+                ctx.restore();
+                
+                this.bouncePhase += this.bounceSpeed * (1 + audioLevel);
+            }
+        }
+        
+        // Candy particle
+        class CandyParticle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.vx = (Math.random() - 0.5) * 5;
+                this.vy = -Math.random() * 5 - 2;
+                this.life = 1;
+                this.size = 5 + Math.random() * 10;
+                this.color = candyColors[Math.floor(Math.random() * candyColors.length)];
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.2;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.vy += 0.2; // Gravity
+                this.life -= 0.015;
+                this.rotation += this.rotationSpeed;
+            }
+            
+            draw() {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                // Draw candy circle
+                ctx.beginPath();
+                ctx.arc(0, 0, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = this.color;
+                ctx.fill();
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                ctx.restore();
+            }
+        }
+        
+        // Create candy objects
+        const lollipops = [];
+        const gummyBears = [];
+        const particles = [];
+        
+        // Create lollipops
+        for (let i = 0; i < 8; i++) {
+            lollipops.push(new Lollipop(
+                (canvas.width / 9) * (i + 1),
+                canvas.height / 2 + (Math.random() - 0.5) * 200,
+                40 + Math.random() * 30,
+                Math.floor(Math.random() * candyColors.length)
+            ));
+        }
+        
+        // Create gummy bears
+        for (let i = 0; i < 5; i++) {
+            gummyBears.push(new GummyBear(
+                (canvas.width / 6) * (i + 1),
+                canvas.height / 2 + 150,
+                25 + Math.random() * 15,
+                candyColors[Math.floor(Math.random() * candyColors.length)]
+            ));
+        }
+        
+        // Audio setup
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let audioSource;
+        let isPlaying = false;
+        
+        function setupAudio(audioBuffer) {
+            if (audioContext) {
+                audioContext.close();
+            }
+            
+            audioContext = new (window.AudioContext || window.webkitAudioContext)();
+            analyser = audioContext.createAnalyser();
+            analyser.fftSize = 512;
+            const bufferLength = analyser.frequencyBinCount;
+            dataArray = new Uint8Array(bufferLength);
+            
+            audioSource = audioContext.createBufferSource();
+            audioSource.buffer = audioBuffer;
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+            audioSource.loop = true;
+            audioSource.start(0);
+            isPlaying = true;
+            
+            document.getElementById('info').textContent = '🍭 Candy party in progress! 🎉🍬';
+        }
+        
+        // File upload
+        const uploadBtn = document.getElementById('uploadBtn');
+        const fileInput = document.getElementById('fileInput');
+        
+        uploadBtn.addEventListener('click', () => fileInput.click());
+        
+        fileInput.addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    const arrayBuffer = e.target.result;
+                    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                    ctx.decodeAudioData(arrayBuffer, setupAudio);
+                };
+                reader.readAsArrayBuffer(file);
+                document.getElementById('info').textContent = 'Loading sweet beats... 🎵';
+            }
+        });
+        
+        // Rainbow waveform background
+        function drawRainbowWave(audioData) {
+            if (!audioData) return;
+            
+            const barWidth = canvas.width / audioData.length;
+            
+            for (let i = 0; i < audioData.length; i++) {
+                const barHeight = (audioData[i] / 256) * (canvas.height * 0.4);
+                const colorIndex = Math.floor((i / audioData.length) * candyColors.length);
+                
+                const gradient = ctx.createLinearGradient(0, canvas.height, 0, canvas.height - barHeight);
+                gradient.addColorStop(0, candyColors[colorIndex] + '80');
+                gradient.addColorStop(1, candyColors[(colorIndex + 1) % candyColors.length] + '40');
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(i * barWidth, canvas.height - barHeight, barWidth - 1, barHeight);
+            }
+        }
+        
+        // Animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            
+            // Clear with gradient
+            const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+            gradient.addColorStop(0, '#ffd1dc');
+            gradient.addColorStop(0.25, '#ffb3d9');
+            gradient.addColorStop(0.5, '#d4a5ff');
+            gradient.addColorStop(0.75, '#a8d8ff');
+            gradient.addColorStop(1, '#ffd1dc');
+            ctx.fillStyle = gradient;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            let avgFrequency = 0;
+            let bassLevel = 0;
+            
+            if (analyser && dataArray) {
+                analyser.getByteFrequencyData(dataArray);
+                avgFrequency = dataArray.reduce((a, b) => a + b) / dataArray.length / 256;
+                bassLevel = dataArray.slice(0, 15).reduce((a, b) => a + b) / 15 / 256;
+                
+                // Draw rainbow wave background
+                drawRainbowWave(dataArray);
+                
+                // Create candy particles on beats
+                if (bassLevel > 0.7 && Math.random() > 0.8) {
+                    for (let i = 0; i < 8; i++) {
+                        particles.push(new CandyParticle(
+                            canvas.width / 2 + (Math.random() - 0.5) * 100,
+                            canvas.height / 2
+                        ));
+                    }
+                }
+            }
+            
+            // Draw lollipops
+            lollipops.forEach(lollipop => lollipop.draw(avgFrequency));
+            
+            // Draw gummy bears
+            gummyBears.forEach(bear => bear.draw(bassLevel));
+            
+            // Update and draw particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].update();
+                particles[i].draw();
+                if (particles[i].life <= 0) {
+                    particles.splice(i, 1);
+                }
+            }
+        }
+        
+        // Handle resize
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            
+            lollipops.forEach((lollipop, i) => {
+                lollipop.x = (canvas.width / 9) * (i + 1);
+            });
+            
+            gummyBears.forEach((bear, i) => {
+                bear.x = (canvas.width / 6) * (i + 1);
+                bear.y = canvas.height / 2 + 150;
+            });
+        });
+        
+        animate();
+    </script>
+</body>
+</html>
+

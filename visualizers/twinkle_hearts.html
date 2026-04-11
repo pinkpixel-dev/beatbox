@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pixel Hearts Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        #canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
+        }
+
+        .upload-container {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            background: rgba(147, 112, 219, 0.9);
+            padding: 15px 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .upload-btn {
+            background: linear-gradient(135deg, #ff9a9e 0%, #fad0c4 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: bold;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(255, 154, 158, 0.4);
+        }
+
+        .upload-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(255, 154, 158, 0.6);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .info-text {
+            color: white;
+            margin-top: 10px;
+            font-size: 14px;
+            text-align: center;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    <div class="upload-container">
+        <input type="file" id="fileInput" accept="audio/*">
+        <button class="upload-btn" onclick="document.getElementById('fileInput').click()">
+            🎵 Upload Audio File
+        </button>
+        <div class="info-text" id="statusText">No audio loaded</div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const statusText = document.getElementById('statusText');
+        
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let bufferLength;
+        let audioSource;
+        let audio;
+        let isPlaying = false;
+
+        // Set canvas size
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Pixel art shapes
+        const heartPixels = [
+            [0,1,1,0,0,0,1,1,0],
+            [1,1,1,1,0,1,1,1,1],
+            [1,1,1,1,1,1,1,1,1],
+            [1,1,1,1,1,1,1,1,1],
+            [0,1,1,1,1,1,1,1,0],
+            [0,0,1,1,1,1,1,0,0],
+            [0,0,0,1,1,1,0,0,0],
+            [0,0,0,0,1,0,0,0,0]
+        ];
+
+        const starPixels = [
+            [0,0,0,1,0,0,0],
+            [0,0,1,1,1,0,0],
+            [1,1,1,1,1,1,1],
+            [0,1,1,1,1,1,0],
+            [0,1,1,0,1,1,0],
+            [1,1,0,0,0,1,1]
+        ];
+
+        const sparklePixels = [
+            [0,0,1,0,0],
+            [0,1,1,1,0],
+            [1,1,1,1,1],
+            [0,1,1,1,0],
+            [0,0,1,0,0]
+        ];
+
+        const plusPixels = [
+            [0,1,0],
+            [1,1,1],
+            [0,1,0]
+        ];
+
+        // Particle classes
+        class PixelShape {
+            constructor(x, y, shape, baseSize, colors) {
+                this.x = x;
+                this.y = y;
+                this.shape = shape;
+                this.baseSize = baseSize;
+                this.size = baseSize;
+                this.colors = colors;
+                this.vx = (Math.random() - 0.5) * 0.5;
+                this.vy = (Math.random() - 0.5) * 0.5;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.02;
+                this.pulseOffset = Math.random() * Math.PI * 2;
+                this.glowIntensity = 0;
+            }
+
+            update(audioLevel) {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.rotation += this.rotationSpeed;
+
+                // Bounce off edges
+                if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
+
+                // Pulse with music
+                const pulse = 1 + audioLevel * 1.8;
+                this.size = this.baseSize * pulse;
+                this.glowIntensity = audioLevel * 1.5;
+            }
+
+            draw(ctx, time) {
+                ctx.save();
+                
+                const pixelSize = this.size / Math.max(this.shape.length, this.shape[0].length);
+                const centerX = this.x;
+                const centerY = this.y;
+
+                ctx.translate(centerX, centerY);
+                ctx.rotate(this.rotation);
+                ctx.translate(-centerX, -centerY);
+
+                // Draw glow
+                if (this.glowIntensity > 0.05) {
+                    ctx.shadowBlur = 30 + (20 * this.glowIntensity);
+                    ctx.shadowColor = this.colors[0];
+                }
+
+                // Draw pixel shape
+                for (let row = 0; row < this.shape.length; row++) {
+                    for (let col = 0; col < this.shape[row].length; col++) {
+                        if (this.shape[row][col] === 1) {
+                            const colorIndex = Math.floor((row + col) / 3) % this.colors.length;
+                            ctx.fillStyle = this.colors[colorIndex];
+                            
+                            const px = centerX + (col - this.shape[row].length / 2) * pixelSize;
+                            const py = centerY + (row - this.shape.length / 2) * pixelSize;
+                            
+                            ctx.fillRect(px, py, pixelSize, pixelSize);
+                        }
+                    }
+                }
+
+                ctx.restore();
+            }
+        }
+
+        class Sparkle {
+            constructor(x, y) {
+                this.x = x;
+                this.y = y;
+                this.size = Math.random() * 3 + 2;
+                this.life = 1.0;
+                this.decay = Math.random() * 0.02 + 0.01;
+                this.vx = (Math.random() - 0.5) * 2;
+                this.vy = (Math.random() - 0.5) * 2;
+                this.color = `hsl(${Math.random() * 60 + 280}, 80%, ${Math.random() * 30 + 60}%)`;
+            }
+
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= this.decay;
+                this.vy += 0.1;
+            }
+
+            draw(ctx) {
+                ctx.save();
+                ctx.globalAlpha = this.life;
+                ctx.fillStyle = this.color;
+                ctx.shadowBlur = 10;
+                ctx.shadowColor = this.color;
+                ctx.fillRect(this.x, this.y, this.size, this.size);
+                ctx.restore();
+            }
+        }
+
+        class WaveBar {
+            constructor(x, index, total) {
+                this.x = x;
+                this.baseY = canvas.height;
+                this.height = 0;
+                this.width = (canvas.width / total) * 0.8;
+                this.hue = (index / total) * 60 + 280;
+            }
+
+            update(value) {
+                this.height = value * canvas.height * 0.25;
+            }
+
+            draw(ctx) {
+                const gradient = ctx.createLinearGradient(this.x, this.baseY, this.x, this.baseY - this.height);
+                gradient.addColorStop(0, `hsla(${this.hue}, 80%, 70%, 0.3)`);
+                gradient.addColorStop(1, `hsla(${this.hue}, 80%, 70%, 0.8)`);
+                
+                ctx.fillStyle = gradient;
+                ctx.fillRect(this.x, this.baseY - this.height, this.width, this.height);
+            }
+        }
+
+        // Create particles
+        const hearts = [];
+        const stars = [];
+        const plusShapes = [];
+        const sparkles = [];
+        const waveBars = [];
+
+        function initParticles() {
+            hearts.length = 0;
+            stars.length = 0;
+            plusShapes.length = 0;
+            
+            const heartColors = [
+                ['#ffb3d9', '#ff6bb3', '#ff3385'],
+                ['#c9a3ff', '#a366ff', '#7d3cff'],
+                ['#ffd9e6', '#ffb3cc', '#ff80b3']
+            ];
+
+            const starColors = [
+                ['#fff9b3', '#ffe680', '#ffd633'],
+                ['#ffe6b3', '#ffd699', '#ffc266'],
+                ['#ffccf2', '#ffb3e6', '#ff99d9']
+            ];
+
+            const plusColors = [
+                ['#ffffff', '#f0f0f0'],
+                ['#ffe6f0', '#ffd6e6'],
+                ['#e6f0ff', '#cce6ff']
+            ];
+
+            // Create hearts
+            for (let i = 0; i < 15; i++) {
+                hearts.push(new PixelShape(
+                    Math.random() * canvas.width,
+                    Math.random() * canvas.height,
+                    heartPixels,
+                    Math.random() * 60 + 70,
+                    heartColors[Math.floor(Math.random() * heartColors.length)]
+                ));
+            }
+
+            // Create stars
+            for (let i = 0; i < 12; i++) {
+                stars.push(new PixelShape(
+                    Math.random() * canvas.width,
+                    Math.random() * canvas.height,
+                    starPixels,
+                    Math.random() * 50 + 60,
+                    starColors[Math.floor(Math.random() * starColors.length)]
+                ));
+            }
+
+            // Create plus shapes
+            for (let i = 0; i < 20; i++) {
+                plusShapes.push(new PixelShape(
+                    Math.random() * canvas.width,
+                    Math.random() * canvas.height,
+                    plusPixels,
+                    Math.random() * 15 + 20,
+                    plusColors[Math.floor(Math.random() * plusColors.length)]
+                ));
+            }
+
+            // Create wave bars
+            waveBars.length = 0;
+            const barCount = 64;
+            for (let i = 0; i < barCount; i++) {
+                waveBars.push(new WaveBar((canvas.width / barCount) * i, i, barCount));
+            }
+        }
+
+        initParticles();
+
+        // Draw pixel gradient background (like L2DoGn.jpg)
+        function drawPixelGradientBackground() {
+            const pixelSize = 4;
+            const cols = Math.ceil(canvas.width / pixelSize);
+            const rows = Math.ceil(canvas.height / pixelSize);
+
+            for (let row = 0; row < rows; row++) {
+                for (let col = 0; col < cols; col++) {
+                    const y = row / rows;
+                    
+                    // Create layered gradient like the reference image
+                    let h, s, l;
+                    if (y < 0.33) {
+                        // Top: purple to pink transition
+                        h = 280 - y * 60;
+                        s = 60 + y * 20;
+                        l = 60 + y * 15;
+                    } else if (y < 0.66) {
+                        // Middle: pink gradient
+                        h = 340 + (y - 0.33) * 30;
+                        s = 70 - (y - 0.33) * 10;
+                        l = 70 + (y - 0.33) * 5;
+                    } else {
+                        // Bottom: darker purple
+                        h = 280 - (y - 0.66) * 40;
+                        s = 60 + (y - 0.66) * 20;
+                        l = 55 - (y - 0.66) * 15;
+                    }
+
+                    // Add noise for texture
+                    const noise = (Math.random() - 0.5) * 5;
+                    l += noise;
+
+                    ctx.fillStyle = `hsl(${h}, ${s}%, ${l}%)`;
+                    ctx.fillRect(col * pixelSize, row * pixelSize, pixelSize, pixelSize);
+                }
+            }
+        }
+
+        // Animation loop
+        let time = 0;
+        function animate() {
+            time += 0.016;
+
+            drawPixelGradientBackground();
+
+            let audioLevel = 0;
+
+            if (analyser && isPlaying) {
+                analyser.getByteFrequencyData(dataArray);
+                
+                // Calculate average audio level
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    sum += dataArray[i];
+                }
+                audioLevel = sum / (bufferLength * 255);
+
+                // Update wave bars
+                for (let i = 0; i < waveBars.length && i < bufferLength; i++) {
+                    waveBars[i].update(dataArray[i] / 255);
+                }
+
+                // Create sparkles on beats
+                if (audioLevel > 0.5 && Math.random() < 0.3) {
+                    for (let i = 0; i < 3; i++) {
+                        sparkles.push(new Sparkle(
+                            Math.random() * canvas.width,
+                            Math.random() * canvas.height
+                        ));
+                    }
+                }
+            }
+
+            // Draw wave bars
+            waveBars.forEach(bar => bar.draw(ctx));
+
+            // Update and draw particles
+            hearts.forEach(heart => {
+                heart.update(audioLevel);
+                heart.draw(ctx, time);
+            });
+
+            stars.forEach(star => {
+                star.update(audioLevel);
+                star.draw(ctx, time);
+            });
+
+            plusShapes.forEach(plus => {
+                plus.update(audioLevel * 0.5);
+                plus.draw(ctx, time);
+            });
+
+            // Update and draw sparkles
+            for (let i = sparkles.length - 1; i >= 0; i--) {
+                sparkles[i].update();
+                sparkles[i].draw(ctx);
+                if (sparkles[i].life <= 0) {
+                    sparkles.splice(i, 1);
+                }
+            }
+
+            requestAnimationFrame(animate);
+        }
+
+        animate();
+
+        // Audio handling
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            statusText.textContent = 'Loading...';
+
+            if (audio) {
+                audio.pause();
+                audio = null;
+            }
+
+            if (audioSource) {
+                audioSource.disconnect();
+            }
+
+            audio = new Audio();
+            audio.src = URL.createObjectURL(file);
+
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 128;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+
+            audioSource = audioContext.createMediaElementSource(audio);
+            audioSource.connect(analyser);
+            analyser.connect(audioContext.destination);
+
+            audio.addEventListener('canplaythrough', () => {
+                audio.play();
+                isPlaying = true;
+                statusText.textContent = '♪ Playing: ' + file.name;
+            });
+
+            audio.addEventListener('ended', () => {
+                isPlaying = false;
+                statusText.textContent = 'Playback ended - Upload another file';
+            });
+
+            audio.addEventListener('error', () => {
+                statusText.textContent = 'Error loading audio';
+                isPlaying = false;
+            });
+        });
+
+        // Handle window resize
+        window.addEventListener('resize', () => {
+            resizeCanvas();
+            initParticles();
+        });
+    </script>
+</body>
+</html>

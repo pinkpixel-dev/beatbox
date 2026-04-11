@@ -1,0 +1,42 @@
+# BeatBox Overview
+
+## What This Repo Is
+
+BeatBox is a VS Code extension project that turns the sidebar into a local music player and visualizer surface. The extension host contributes a dedicated activity bar container and a single webview view. The webview contains the application UI, audio engine wiring, queue management, and the visualizer runtime.
+
+## Architecture
+
+### Extension Host
+
+- `src/extension.ts` activates the extension and registers the sidebar provider.
+- BeatBox now contributes the same webview experience in two VS Code locations: its own activity bar container and an Explorer sidebar section.
+- `src/BeatBoxViewProvider.ts` resolves the webview, scopes local resource roots, emits CSP-safe HTML, and serves the built Vite assets.
+- `.vscode/launch.json` and `.vscode/tasks.json` provide `F5` debugging support for launching the Extension Development Host.
+- The extension manifest targets a stable VS Code engine range so the contributed views can appear in regular development-host testing.
+
+### Webview App
+
+- `webview-ui/` is a standalone React + TypeScript app built with Vite.
+- Tailwind v4 is integrated through the official Vite plugin.
+- The app now centers a top toolbar for file loading, queue actions, visualizer selection, and a compact in-memory settings panel.
+- The playback layer handles file drop, queue state, transport controls, analyser setup, and visualizer selection.
+
+### Visualizer Runtime
+
+- `webview-ui/src/types.ts` defines the shared `VisualizerModule`, `VisualizerInstance`, and `VisualizerFrame` contract.
+- `webview-ui/src/visualizers/index.ts` is the registry entry point.
+- `webview-ui/src/visualizers/pixelParty.ts` is the first normalized renderer, ported from the archived HTML source into a pure canvas module with no embedded upload UI or standalone page controls.
+
+## Initial Decisions
+
+- v0.1 supports local-file playback only.
+- The webview owns the `AudioContext`, `AnalyserNode`, queue, and playback lifecycle.
+- Visualizers consume shared analyser buffers instead of creating their own playback stack.
+- The first migration target is a canvas-only renderer to prove the module contract before tackling more complex WebGL sources.
+
+## Risks To Address Next
+
+- The current scaffold keeps playback state entirely inside the webview, so preferences do not persist across window reloads yet.
+- No automated tests are in place yet.
+- Audio file data stays transient in-memory; there is no workspace-backed media library yet.
+- More visualizers still need cleanup and migration inventory detail before broader parity claims.

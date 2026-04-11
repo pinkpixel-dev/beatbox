@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lumenade Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            background: hsla(0, 5%, 5%, 1);
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            background-image: linear-gradient(to right top, hsla(0, 5%, 15%, 0.5), hsla(0, 5%, 5%, 1));
+        }
+
+        #canv {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        #controls {
+            position: fixed;
+            top: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            text-align: center;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        #uploadBtn {
+            padding: 15px 30px;
+            font-size: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.3);
+            transition: all 0.3s ease;
+            font-weight: bold;
+            letter-spacing: 1px;
+        }
+
+        #uploadBtn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        #uploadBtn:active {
+            transform: scale(0.98);
+        }
+
+        #status {
+            margin-top: 10px;
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 14px;
+            font-family: Arial, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canv"></canvas>
+    <div id="controls">
+        <input type="file" id="fileInput" accept="audio/*">
+        <button id="uploadBtn">Upload Audio</button>
+        <div id="status"></div>
+    </div>
+
+    <script>
+        // Audio setup
+        let audioContext;
+        let analyser;
+        let dataArray;
+        let bufferLength;
+        let audioElement;
+        let source;
+        let isPlaying = false;
+
+        // Canvas setup
+        const c = document.getElementById('canv');
+        const $ = c.getContext('2d');
+        let w = c.width = window.innerWidth;
+        let h = c.height = window.innerHeight;
+        let _w = w * 0.5;
+        let _h = h * 0.5;
+        let arr = [];
+
+        // Color palette that changes
+        let hueOffset = 0;
+
+        // Upload button handler
+        document.getElementById('uploadBtn').addEventListener('click', () => {
+            document.getElementById('fileInput').click();
+        });
+
+        document.getElementById('fileInput').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                initAudio(file);
+            }
+        });
+
+        function initAudio(file) {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                bufferLength = analyser.frequencyBinCount;
+                dataArray = new Uint8Array(bufferLength);
+            }
+
+            if (audioElement) {
+                audioElement.pause();
+            }
+
+            audioElement = new Audio();
+            audioElement.src = URL.createObjectURL(file);
+            audioElement.loop = true;
+
+            if (!source) {
+                source = audioContext.createMediaElementSource(audioElement);
+                source.connect(analyser);
+                analyser.connect(audioContext.destination);
+            }
+
+            audioElement.play();
+            isPlaying = true;
+            document.getElementById('status').textContent = 'Playing: ' + file.name;
+        }
+
+        // Window resize handler
+        window.addEventListener('resize', resize, false);
+
+        function resize() {
+            c.width = w = window.innerWidth;
+            c.height = h = window.innerHeight;
+            _w = w * 0.5;
+            _h = h * 0.5;
+        }
+
+        // Animation loop
+        function anim() {
+            if (isPlaying && analyser) {
+                analyser.getByteFrequencyData(dataArray);
+
+                // Get average frequency for overall intensity
+                let sum = 0;
+                for (let i = 0; i < bufferLength; i++) {
+                    sum += dataArray[i];
+                }
+                let average = sum / bufferLength;
+
+                // Create splots based on frequency data
+                // More bass = more splots
+                let numSplots = Math.floor(average / 15);
+
+                for (let n = 0; n < numSplots; n++) {
+                    // Use different frequency ranges for different splots
+                    let freqIndex = Math.floor(Math.random() * bufferLength);
+                    let freqValue = dataArray[freqIndex];
+
+                    if (freqValue > 50) {
+                        let intensity = freqValue / 255;
+
+                        // Random position influenced by audio
+                        let spread = 400 + intensity * 800;
+                        let splot = {
+                            x: rng(_w - spread, _w + spread),
+                            y: rng(_h - spread, _h + spread),
+                            r: rng(30, 100) * intensity,
+                            spX: rng(-2, 2),
+                            spY: rng(-2, 2),
+                            hue: (hueOffset + freqIndex * 3) % 360
+                        };
+                        arr.push(splot);
+                    }
+                }
+
+                // Cycle through colors
+                hueOffset += 0.5;
+                if (hueOffset > 360) hueOffset = 0;
+            } else if (!isPlaying) {
+                // Gentle animation when no audio
+                if (Math.random() > 0.7) {
+                    let splot = {
+                        x: rng(_w - 600, _w + 600),
+                        y: rng(_h - 600, _h + 600),
+                        r: rng(20, 60),
+                        spX: rng(-1, 1),
+                        spY: rng(-1, 1),
+                        hue: hueOffset
+                    };
+                    arr.push(splot);
+                    hueOffset += 1;
+                    if (hueOffset > 360) hueOffset = 0;
+                }
+            }
+
+            // Keep array size manageable
+            while (arr.length > 80) {
+                arr.shift();
+            }
+
+            draw();
+            requestAnimationFrame(anim);
+        }
+
+        function draw() {
+            $.clearRect(0, 0, w, h);
+
+            for (let i = 0; i < arr.length; i++) {
+                let splot = arr[i];
+
+                // Create colorful gradient based on hue
+                let saturation = 70 + Math.random() * 30;
+                let lightness = 50 + Math.random() * 20;
+                $.fillStyle = `hsla(${splot.hue}, ${saturation}%, ${lightness}%, 0.8)`;
+
+                $.beginPath();
+                $.arc(splot.x, splot.y, splot.r, 0, Math.PI * 2, true);
+                $.shadowBlur = 80;
+                $.shadowOffsetX = 2;
+                $.shadowOffsetY = 2;
+                $.shadowColor = `hsla(${(splot.hue + 30) % 360}, 80%, 60%, 0.6)`;
+                $.globalCompositeOperation = 'lighter';
+                $.fill();
+
+                // Update position and size
+                splot.x = splot.x + splot.spX;
+                splot.y = splot.y + splot.spY;
+                splot.r = splot.r * 0.96;
+                splot.hue = (splot.hue + 0.5) % 360;
+            }
+        }
+
+        function rng(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        // Start animation
+        anim();
+    </script>
+</body>
+</html>

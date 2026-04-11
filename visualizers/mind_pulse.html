@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mind Pulse Audio Visualizer</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            background: #0a0a0f;
+            overflow: hidden;
+            font-family: 'Courier New', monospace;
+        }
+        
+        canvas {
+            display: block;
+            background: radial-gradient(circle at center, #0f0f1a 0%, #05050a 100%);
+        }
+        
+        #controls {
+            position: absolute;
+            top: 100px;
+            left: 20px;
+            z-index: 100;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 20px;
+            border-radius: 10px;
+            border: 1px solid #00ffff;
+            box-shadow: 0 0 20px rgba(0, 255, 255, 0.3);
+        }
+        
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            border: none;
+            color: white;
+            padding: 12px 24px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            margin: 5px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 20px rgba(102, 126, 234, 0.6);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+        
+        label {
+            color: #00ffff;
+            font-weight: bold;
+            margin-top: 10px;
+            display: block;
+            font-size: 11px;
+        }
+        
+        input[type="range"] {
+            width: 100%;
+            margin-top: 5px;
+        }
+        
+        #info {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            color: #00ffff;
+            font-size: 12px;
+            text-shadow: 0 0 10px rgba(0, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+    
+    <div id="controls">
+        <button onclick="document.getElementById('audioFile').click()">Load Audio</button>
+        <input type="file" id="audioFile" accept="audio/*">
+        <button id="playBtn" disabled>Play</button>
+        <button id="pauseBtn" disabled>Pause</button>
+        <label>Nodes: <span id="nodeCount">60</span></label>
+        <input type="range" id="nodeSlider" min="30" max="120" value="60">
+        <label>Sensitivity: <span id="sensCount">150</span>%</label>
+        <input type="range" id="sensSlider" min="100" max="300" value="150">
+    </div>
+    
+    <div id="info">
+        Click "Load Audio" to begin the neural symphony 🧠
+    </div>
+    
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const audioFile = document.getElementById('audioFile');
+        const playBtn = document.getElementById('playBtn');
+        const pauseBtn = document.getElementById('pauseBtn');
+        const nodeSlider = document.getElementById('nodeSlider');
+        const nodeCount = document.getElementById('nodeCount');
+        const sensSlider = document.getElementById('sensSlider');
+        const sensCount = document.getElementById('sensCount');
+        const info = document.getElementById('info');
+        
+        let audioContext, analyser, source, dataArray, bufferLength;
+        let audio = new Audio();
+        let nodes = [];
+        let connections = [];
+        let particles = [];
+        let waveParticles = [];
+        let shockwaves = [];
+        let animationId;
+        let isPlaying = false;
+        let beatDetector = {
+            history: [],
+            threshold: 0,
+            lastBeat: 0,
+            beatIntensity: 0
+        };
+        let cameraShake = { x: 0, y: 0 };
+        let globalPulse = 0;
+        
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initNodes();
+        });
+        
+        class Node {
+            constructor(x, y, index, total) {
+                this.baseX = x;
+                this.baseY = y;
+                this.x = x;
+                this.y = y;
+                this.index = index;
+                this.total = total;
+                this.size = 4;
+                this.targetSize = 4;
+                this.pulsePhase = Math.random() * Math.PI * 2;
+                this.activity = 0;
+                this.beatBounce = 0;
+                this.beatScale = 1;
+                this.lastBeat = 0;
+            }
+            
+            update(freqData, time, beatHit) {
+                const sensitivity = parseInt(sensSlider.value) / 100;
+                const freqRange = Math.floor(bufferLength / 3);
+                let startIdx = Math.floor((this.index / this.total) * freqRange);
+                
+                let sum = 0;
+                for (let i = 0; i < 5; i++) {
+                    sum += freqData[startIdx + i] || 0;
+                }
+                const avgFreq = sum / 5;
+                
+                this.activity = (avgFreq / 255) * sensitivity;
+                this.activity = Math.min(this.activity, 1.5);
+                
+                if (beatHit && time - this.lastBeat > 0.1) {
+                    this.lastBeat = time;
+                    this.beatBounce = beatDetector.beatIntensity * 40;
+                    this.beatScale = 1 + beatDetector.beatIntensity * 0.8;
+                    
+                    if (beatDetector.beatIntensity > 0.6) {
+                        for (let i = 0; i < 5; i++) {
+                            waveParticles.push(new WaveParticle(this.x, this.y, beatDetector.beatIntensity));
+                        }
+                    }
+                }
+                
+                this.beatBounce *= 0.85;
+                this.beatScale += (1 - this.beatScale) * 0.15;
+                
+                this.targetSize = (4 + this.activity * 30) * this.beatScale;
+                this.size += (this.targetSize - this.size) * 0.25;
+                
+                const angle = Math.atan2(this.baseY - canvas.height / 2, this.baseX - canvas.width / 2);
+                const bounceX = Math.cos(angle) * this.beatBounce;
+                const bounceY = Math.sin(angle) * this.beatBounce;
+                
+                const shake = this.activity * 20;
+                const shakeX = Math.sin(time * 5 + this.index) * shake;
+                const shakeY = Math.cos(time * 5 + this.index) * shake;
+                
+                this.x = this.baseX + bounceX + shakeX;
+                this.y = this.baseY + bounceY + shakeY;
+                
+                this.pulsePhase += 0.15 + this.activity * 0.3;
+            }
+            
+            draw() {
+                const hue = 180 + this.activity * 120;
+                const brightness = 50 + this.activity * 35;
+                
+                ctx.shadowBlur = 25 + this.activity * 50;
+                ctx.shadowColor = `hsl(${hue}, 100%, ${brightness}%)`;
+                
+                const safeSize = Math.max(0.5, this.size);
+                const coreGradient = ctx.createRadialGradient(this.x, this.y, 0, this.x, this.y, safeSize);
+                coreGradient.addColorStop(0, `hsl(${hue}, 100%, 95%)`);
+                coreGradient.addColorStop(0.3, `hsl(${hue}, 100%, 70%)`);
+                coreGradient.addColorStop(1, `hsla(${hue}, 100%, 40%, 0)`);
+                
+                ctx.fillStyle = coreGradient;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, safeSize, 0, Math.PI * 2);
+                ctx.fill();
+                
+                const pulseRad = Math.max(1, safeSize + Math.sin(this.pulsePhase) * 5 + this.activity * 12);
+                ctx.strokeStyle = `hsla(${hue}, 100%, 65%, ${0.5 + this.activity * 0.4})`;
+                ctx.lineWidth = 2.5 + this.activity * 3;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, pulseRad, 0, Math.PI * 2);
+                ctx.stroke();
+                
+                if (this.activity > 0.4 || this.beatScale > 1.1) {
+                    const outerPulse = Math.max(1, pulseRad + 10);
+                    ctx.strokeStyle = `hsla(${hue + 20}, 100%, 75%, ${this.activity * 0.4})`;
+                    ctx.lineWidth = 1.5;
+                    ctx.beginPath();
+                    ctx.arc(this.x, this.y, outerPulse, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        class Connection {
+            constructor(node1, node2) {
+                this.node1 = node1;
+                this.node2 = node2;
+                this.activity = 0;
+                this.flowPhase = Math.random() * Math.PI * 2;
+                this.beatPulse = 0;
+            }
+            
+            update(beatHit) {
+                this.activity = Math.max(this.node1.activity, this.node2.activity);
+                this.flowPhase += 0.1 + this.activity * 0.2;
+                
+                if (beatHit) {
+                    this.beatPulse = beatDetector.beatIntensity;
+                }
+                this.beatPulse *= 0.9;
+                
+                if (this.activity > 0.6 && Math.random() > 0.9) {
+                    particles.push(new Particle(
+                        this.node1.x,
+                        this.node1.y,
+                        this.node2.x,
+                        this.node2.y,
+                        this.activity
+                    ));
+                }
+            }
+            
+            draw() {
+                if (this.activity < 0.15 && this.beatPulse < 0.1) return;
+                
+                const intensity = Math.max(this.activity, this.beatPulse);
+                const hue = 180 + intensity * 100;
+                const alpha = intensity * 0.8;
+                
+                const dx = this.node2.x - this.node1.x;
+                const dy = this.node2.y - this.node1.y;
+                
+                const flowOffset = Math.sin(this.flowPhase) * 25;
+                const midX = (this.node1.x + this.node2.x) / 2 + flowOffset;
+                const midY = (this.node1.y + this.node2.y) / 2 + flowOffset;
+                
+                const gradient = ctx.createLinearGradient(
+                    this.node1.x, this.node1.y,
+                    this.node2.x, this.node2.y
+                );
+                gradient.addColorStop(0, `hsla(${hue}, 100%, 55%, ${alpha * 0.9})`);
+                gradient.addColorStop(0.5, `hsla(${hue + 25}, 100%, 75%, ${alpha})`);
+                gradient.addColorStop(1, `hsla(${hue}, 100%, 55%, ${alpha * 0.9})`);
+                
+                ctx.strokeStyle = gradient;
+                ctx.lineWidth = 2 + intensity * 5;
+                ctx.shadowBlur = intensity * 30;
+                ctx.shadowColor = `hsl(${hue}, 100%, 65%)`;
+                
+                ctx.beginPath();
+                ctx.moveTo(this.node1.x, this.node1.y);
+                ctx.quadraticCurveTo(midX, midY, this.node2.x, this.node2.y);
+                ctx.stroke();
+                
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        class Particle {
+            constructor(x1, y1, x2, y2, intensity) {
+                this.x = x1;
+                this.y = y1;
+                const angle = Math.atan2(y2 - y1, x2 - x1) + (Math.random() - 0.5) * 0.6;
+                const speed = 4 + intensity * 6;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1;
+                this.hue = 180 + Math.random() * 100;
+                this.size = 2.5 + Math.random() * 5 * intensity;
+                this.rotation = Math.random() * Math.PI * 2;
+                this.rotationSpeed = (Math.random() - 0.5) * 0.3;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.012;
+                this.vx *= 0.96;
+                this.vy *= 0.96;
+                this.rotation += this.rotationSpeed;
+            }
+            
+            draw() {
+                const radius = Math.max(0.1, this.size * this.life);
+                ctx.save();
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.rotation);
+                
+                ctx.shadowBlur = 18;
+                ctx.shadowColor = `hsl(${this.hue}, 100%, 65%)`;
+                
+                const gradient = ctx.createRadialGradient(0, 0, 0, 0, 0, radius);
+                gradient.addColorStop(0, `hsla(${this.hue}, 100%, 85%, ${this.life})`);
+                gradient.addColorStop(1, `hsla(${this.hue}, 100%, 50%, 0)`);
+                
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius, 0, Math.PI * 2);
+                ctx.fill();
+                
+                ctx.shadowBlur = 0;
+                ctx.restore();
+            }
+        }
+        
+        class WaveParticle {
+            constructor(x, y, intensity) {
+                this.x = x;
+                this.y = y;
+                const angle = Math.random() * Math.PI * 2;
+                const speed = 3 + Math.random() * 5 * intensity;
+                this.vx = Math.cos(angle) * speed;
+                this.vy = Math.sin(angle) * speed;
+                this.life = 1;
+                this.size = 4 + intensity * 8;
+                this.hue = 180 + Math.random() * 120;
+            }
+            
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.life -= 0.018;
+                this.vx *= 0.94;
+                this.vy *= 0.94;
+            }
+            
+            draw() {
+                const radius = Math.max(0.1, this.size * this.life * 0.6);
+                ctx.shadowBlur = 15;
+                ctx.shadowColor = `hsl(${this.hue}, 100%, 65%)`;
+                ctx.fillStyle = `hsla(${this.hue}, 100%, 75%, ${this.life * 0.9})`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, radius, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        class Shockwave {
+            constructor(x, y, intensity) {
+                this.x = x;
+                this.y = y;
+                this.radius = 0;
+                this.maxRadius = 200 + intensity * 300;
+                this.life = 1;
+                this.intensity = intensity;
+                this.hue = 180 + Math.random() * 100;
+            }
+            
+            update() {
+                this.radius += 15 + this.intensity * 20;
+                this.life -= 0.02;
+            }
+            
+            draw() {
+                ctx.strokeStyle = `hsla(${this.hue}, 100%, 70%, ${this.life * this.intensity})`;
+                ctx.lineWidth = 3 + this.intensity * 5;
+                ctx.shadowBlur = 20;
+                ctx.shadowColor = `hsl(${this.hue}, 100%, 60%)`;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.shadowBlur = 0;
+            }
+        }
+        
+        function detectBeat(freqData) {
+            const bass = freqData.slice(0, 10).reduce((a, b) => a + b, 0) / 10;
+            
+            beatDetector.history.push(bass);
+            if (beatDetector.history.length > 30) {
+                beatDetector.history.shift();
+            }
+            
+            const avg = beatDetector.history.reduce((a, b) => a + b, 0) / beatDetector.history.length;
+            beatDetector.threshold = avg * 1.3;
+            
+            const now = Date.now();
+            if (bass > beatDetector.threshold && now - beatDetector.lastBeat > 200) {
+                beatDetector.lastBeat = now;
+                beatDetector.beatIntensity = Math.min((bass - beatDetector.threshold) / 100, 1);
+                
+                cameraShake.x = (Math.random() - 0.5) * beatDetector.beatIntensity * 15;
+                cameraShake.y = (Math.random() - 0.5) * beatDetector.beatIntensity * 15;
+                
+                shockwaves.push(new Shockwave(canvas.width / 2, canvas.height / 2, beatDetector.beatIntensity));
+                
+                return true;
+            }
+            
+            return false;
+        }
+        
+        function initNodes() {
+            const numNodes = parseInt(nodeSlider.value);
+            nodes = [];
+            connections = [];
+            const radius = Math.min(canvas.width, canvas.height) * 0.38;
+            
+            for (let i = 0; i < numNodes; i++) {
+                const angle = (i / numNodes) * Math.PI * 2;
+                const x = canvas.width / 2 + Math.cos(angle) * radius;
+                const y = canvas.height / 2 + Math.sin(angle) * radius;
+                
+                nodes.push(new Node(x, y, i, numNodes));
+            }
+            
+            for (let i = 0; i < nodes.length; i++) {
+                const maxDist = radius * 0.5;
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const dist = Math.hypot(
+                        nodes[i].baseX - nodes[j].baseX,
+                        nodes[i].baseY - nodes[j].baseY
+                    );
+                    if (dist < maxDist) {
+                        connections.push(new Connection(nodes[i], nodes[j]));
+                    }
+                }
+            }
+        }
+        
+        audioFile.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                audio.src = url;
+                
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    analyser = audioContext.createAnalyser();
+                    analyser.fftSize = 2048;
+                    analyser.smoothingTimeConstant = 0.7;
+                    source = audioContext.createMediaElementSource(audio);
+                    source.connect(analyser);
+                    analyser.connect(audioContext.destination);
+                    
+                    bufferLength = analyser.frequencyBinCount;
+                    dataArray = new Uint8Array(bufferLength);
+                }
+                
+                initNodes();
+                playBtn.disabled = false;
+                info.textContent = `Loaded: ${file.name} - Ready to visualize! 🎵`;
+            }
+        });
+        
+        playBtn.addEventListener('click', () => {
+            audio.play();
+            isPlaying = true;
+            playBtn.disabled = true;
+            pauseBtn.disabled = false;
+            animate();
+        });
+        
+        pauseBtn.addEventListener('click', () => {
+            audio.pause();
+            isPlaying = false;
+            playBtn.disabled = false;
+            pauseBtn.disabled = true;
+        });
+        
+        nodeSlider.addEventListener('input', (e) => {
+            nodeCount.textContent = e.target.value;
+            if (bufferLength) {
+                initNodes();
+            }
+        });
+        
+        sensSlider.addEventListener('input', (e) => {
+            sensCount.textContent = e.target.value;
+        });
+        
+        let lastTime = 0;
+        function animate(currentTime = 0) {
+            if (!isPlaying) return;
+            
+            const deltaTime = (currentTime - lastTime) / 1000;
+            lastTime = currentTime;
+            
+            analyser.getByteFrequencyData(dataArray);
+            
+            const beatHit = detectBeat(dataArray);
+            
+            cameraShake.x *= 0.85;
+            cameraShake.y *= 0.85;
+            
+            ctx.save();
+            ctx.translate(cameraShake.x, cameraShake.y);
+            
+            ctx.fillStyle = 'rgba(5, 5, 10, 0.2)';
+            ctx.fillRect(-cameraShake.x, -cameraShake.y, canvas.width, canvas.height);
+            
+            const bass = dataArray.slice(0, 15).reduce((a, b) => a + b, 0) / 15;
+            const mid = dataArray.slice(15, 100).reduce((a, b) => a + b, 0) / 85;
+            const avgIntensity = (bass + mid) / (2 * 255);
+            const bgHue = 200 + avgIntensity * 90;
+            
+            const centerGradient = ctx.createRadialGradient(
+                canvas.width / 2, canvas.height / 2, 0,
+                canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) / 2
+            );
+            centerGradient.addColorStop(0, `hsla(${bgHue}, 65%, 18%, ${avgIntensity * 0.2 + beatDetector.beatIntensity * 0.15})`);
+            centerGradient.addColorStop(0.5, `hsla(${bgHue}, 55%, 12%, ${avgIntensity * 0.1})`);
+            centerGradient.addColorStop(1, 'rgba(5, 5, 10, 0)');
+            ctx.fillStyle = centerGradient;
+            ctx.fillRect(-cameraShake.x, -cameraShake.y, canvas.width, canvas.height);
+            
+            shockwaves = shockwaves.filter(s => s.life > 0);
+            shockwaves.forEach(s => {
+                s.update();
+                s.draw();
+            });
+            
+            connections.forEach(conn => {
+                conn.update(beatHit);
+                conn.draw();
+            });
+            
+            nodes.forEach(node => {
+                node.update(dataArray, currentTime / 1000, beatHit);
+                node.draw();
+            });
+            
+            particles = particles.filter(p => p.life > 0);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            
+            waveParticles = waveParticles.filter(p => p.life > 0);
+            waveParticles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            
+            ctx.restore();
+            
+            animationId = requestAnimationFrame(animate);
+        }
+        
+        initNodes();
+    </script>
+</body>
+</html>
