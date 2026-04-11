@@ -25,3 +25,5 @@
 - Ported `Metallic Candy` into the visualizer registry and made it the default renderer for fresh installs.
 - Softened `Metallic Candy` bar highlights and peak behavior to reduce the flashing/strobe feel.
 - Added a cleaned-up `npm run package` flow that builds the extension and writes a `.vsix` into `dist/`.
+- Fixed the first-import playback race so BeatBox no longer tries to load the same track from both the file handler and the active-track effect.
+- Changed playback state to follow real media events and playback intent, which restores the `Start Playing` fallback instead of leaving the UI stuck on a silent visualizer with a false `Pause` icon.

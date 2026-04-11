@@ -25,7 +25,7 @@ export function App() {
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const playlistRef = useRef<PlaylistTrack[]>([]);
-  const isPlayingRef = useRef(false);
+  const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
@@ -41,10 +41,6 @@ export function App() {
   useEffect(() => {
     playlistRef.current = playlist;
   }, [playlist]);
-
-  useEffect(() => {
-    isPlayingRef.current = isPlaying;
-  }, [isPlaying]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -66,6 +62,7 @@ export function App() {
       const trackCount = playlistRef.current.length;
 
       if (trackCount === 0) {
+        playbackIntentRef.current = false;
         setIsPlaying(false);
         return;
       }
@@ -81,6 +78,7 @@ export function App() {
           return 0;
         }
 
+        playbackIntentRef.current = false;
         setIsPlaying(false);
         return index;
       });
@@ -114,27 +112,19 @@ export function App() {
       return;
     }
 
-    audio.src = activeTrack.objectUrl;
-    audio.load();
-    setProgress(0);
+    if (audio.src !== activeTrack.objectUrl) {
+      audio.src = activeTrack.objectUrl;
+      audio.load();
+      setProgress(0);
+      setIsAudioReady(false);
+    }
 
-    if (isPlayingRef.current) {
-      void playCurrentTrack();
+    if (playbackIntentRef.current) {
+      void playSpecificTrack(activeTrack).catch((error) => {
+        handlePlaybackError(error);
+      });
     }
   }, [activeTrack?.id]);
-
-  useEffect(() => {
-    if (!isPlaying || !activeTrack) {
-      return;
-    }
-
-    const audio = audioRef.current;
-    if (!audio || !audio.paused) {
-      return;
-    }
-
-    void playCurrentTrack();
-  }, [isPlaying, activeTrack?.id]);
 
   useEffect(() => {
     return () => {
@@ -171,6 +161,15 @@ export function App() {
 
     setIsAudioReady(true);
     return audio;
+  };
+
+  const handlePlaybackError = (error: unknown) => {
+    playbackIntentRef.current = false;
+    setIsPlaying(false);
+    setNeedsExplicitStart(Boolean(activeTrack));
+    setErrorMessage(
+      error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
+    );
   };
 
   const waitForPlayableAudio = async (audio: HTMLAudioElement) => {
@@ -212,7 +211,6 @@ export function App() {
 
     audio.muted = false;
     audio.volume = volume;
-    setProgress(0);
     setErrorMessage(null);
 
     const playableAudio = await ensureAudioGraph();
@@ -225,21 +223,23 @@ export function App() {
 
   const playCurrentTrack = async () => {
     if (!activeTrack) {
+      playbackIntentRef.current = false;
       setErrorMessage('Load audio to start BeatBox.');
       return;
     }
 
+    playbackIntentRef.current = true;
+    setNeedsExplicitStart(false);
+
     try {
       await playSpecificTrack(activeTrack);
     } catch (error) {
-      setNeedsExplicitStart(true);
-      setErrorMessage(
-        error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
-      );
+      handlePlaybackError(error);
     }
   };
 
   const pausePlayback = () => {
+    playbackIntentRef.current = false;
     audioRef.current?.pause();
     setIsPlaying(false);
   };
@@ -307,14 +307,10 @@ export function App() {
     });
 
     if (!hadExistingPlaylist && autoplayOnAdd) {
-      setIsPlaying(true);
-      void playSpecificTrack(nextTracks[0]).catch((error) => {
-        setNeedsExplicitStart(true);
-        setErrorMessage(
-          error instanceof Error ? error.message : 'BeatBox could not start playback in the webview.'
-        );
-      });
+      playbackIntentRef.current = true;
+      setNeedsExplicitStart(false);
     } else if (!hadExistingPlaylist) {
+      playbackIntentRef.current = false;
       setNeedsExplicitStart(true);
     }
 
@@ -332,6 +328,8 @@ export function App() {
     setCurrentIndex(0);
     setProgress(0);
     setDeleteMode(false);
+    setNeedsExplicitStart(false);
+    setIsAudioReady(false);
     setIsPlaylistOpen(false);
     setErrorMessage(null);
 
@@ -356,6 +354,8 @@ export function App() {
         pausePlayback();
         setCurrentIndex(0);
         setIsPlaylistOpen(false);
+        setNeedsExplicitStart(false);
+        setIsAudioReady(false);
         return [];
       }
 
