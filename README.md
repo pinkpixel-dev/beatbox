@@ -1,5 +1,9 @@
 # BeatBox
 
+<p align="center">
+  <img src="logo.png" alt="BeatBox logo" width="250">
+</p>
+
 BeatBox is a VS Code sidebar extension by Pink Pixel that plays local audio files and renders a growing library of bundled visualizers inside a React-powered webview. This initial scaffold sets up the extension host, the webview build pipeline, a polished sidebar shell, playlist and transport basics, and the first normalized renderer based on `visualizers/pixel_party.html`.
 
 The extension manifest is intentionally kept compatible with mainstream stable VS Code builds so the contributed Explorer view appears during normal `F5` testing.
