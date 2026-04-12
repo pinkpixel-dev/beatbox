@@ -38,12 +38,13 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - The transport overlay now includes a shuffle toggle that avoids replaying tracks until the full shuffled cycle is exhausted, keeps previous-track support through shuffle history, and shows a clear active highlight when shuffle is enabled
 - The transport overlay now includes a repeat control with `off`, `repeat song`, and `repeat playlist` modes, plus a compact dropdown for switching modes in place, and `repeat song` now replays immediately when the track ends
 - The transport progress bar now supports click-and-drag scrubbing so users can seek within the current song directly from the stage
-- Five bundled visualizers are now available, with `Metallic Candy` as the default install experience and tuned `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` ports added to the picker, including a larger `Confetti Blast` center burst
+- Twenty-one bundled visualizers are now available in the BeatBox picker, including the final current-phase ports `Aether Bloom`, `BBS Glitch`, `Chibi Meter`, and `Pixel Heartbeat`, with `Metallic Candy` still serving as the default install experience
+- `BBS Glitch` now uses a denser terminal column field and no longer renders the large centered title text, so it fills the webview more naturally like a live CRT panel
 - The settings visualizer picker now uses a compact custom dark BeatBox dropdown with its own scrollbar, and the obsolete `Engine`/`Mode` summary cards have been removed
 - The `Metallic Candy` renderer now keeps its scene constants at module scope so the helper draw functions stay type-safe and free of TypeScript private-member access errors
 - The webview build now runs an explicit TypeScript check before bundling, and the visualizer canvas shows an in-stage fallback card if a renderer throws during init, resize, or render
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
-- Visualizer contract plus the first migrated module: `Pixel Party`
+- Shared visualizer contract plus a complete current curated visualizer roster
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
 
 ## Project Layout
@@ -89,6 +90,34 @@ To run the extension in VS Code:
 6. Use the header icons to create a playlist, add a single track, open the playlist, or open settings.
 7. Test playback, playlist reordering, and visualizer scaling in the main stage.
 
+## Bundled Visualizers
+
+BeatBox's current shipped visualizer roster is complete for this phase and includes:
+
+- `Aether Bloom`
+- `BBS Glitch`
+- `Bubblegum Bliss`
+- `Chibi Meter`
+- `Confetti Blast`
+- `Cosmic Nebula`
+- `Kaleidoscope`
+- `Liquid Crystal`
+- `Lumenade`
+- `Metallic Candy`
+- `Mind Pulse`
+- `Neural Synapse`
+- `Pixel Heartbeat`
+- `Pixel Party`
+- `Radial Void`
+- `Rainbow Waveform`
+- `Sonic Candy`
+- `Starfield`
+- `Synth Board`
+- `Synthwave`
+- `Unicorn Magic`
+
+Archived source experiments like `sonic_sphere.html` and `swirling_binary.html` are not part of the current shipped roster.
+
 ## VS Code Debugging
 
 Workspace debug files are included in `.vscode/`:
@@ -132,7 +161,7 @@ Use this quick first-run checklist after pressing `F5`:
 28. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
 29. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 30. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
-31. Switch through `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` and confirm each visualizer mounts, animates, and reacts to playback without breaking transport or queue state.
+31. Switch through the full bundled roster, especially `Aether Bloom`, `BBS Glitch`, `Chibi Meter`, and `Pixel Heartbeat`, and confirm each visualizer mounts, animates, and reacts to playback without breaking transport or queue state.
 
 ## Design Direction
 
@@ -140,8 +169,8 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 
 ## Next Steps
 
-- Port additional canvas-first visualizers into the shared module system
-- Port one mid-complexity visualizer next now that the three easy single-canvas candidates are in place
+- Add smoke coverage for visualizer swapping across the full shipped roster now that the current curated set is complete
+- Keep the archived non-roster experiments deferred until there is a clear product reason to bring them into BeatBox
 - Introduce message passing between the extension host and the webview for extension-backed preferences
 - Add real extension preference persistence for autoplay, loop, shuffle, collapsed transport state, and default visualizer selection
 - Add regression coverage around the dedicated `Create Playlist` multi-file import flow and shuffle traversal

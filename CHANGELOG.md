@@ -2,6 +2,11 @@
 
 ## 2026-04-12
 
+- Tuned `BBS Glitch` with denser ANSI bar columns so it fills the webview better, and removed the large centered `ANSI BBS GLITCH` title text.
+- Tuned `Chibi Meter` so the bars are wider, the sprite mascots render larger, and inactive low-end characters no longer linger across the dead tail of the meter.
+- Ported the final four current-phase visualizers into the shared BeatBox runtime: `Aether Bloom`, `BBS Glitch`, `Chibi Meter`, and `Pixel Heartbeat`.
+- Updated the visualizer registry to include the full shipped roster and removed the stray duplicate `Pixel Party` registry entry.
+- Refreshed `README.md`, `OVERVIEW.md`, `ROADMAP.md`, `VISUALIZER_LIST.md`, and `VISUALIZER_INVENTORY.md` so the docs now reflect the actual complete current visualizer lineup and the archived non-roster holdouts.
 - Made the playlist overlay a constrained modal with its own scrollbar so long queues can be browsed in-place without resizing the BeatBox sidebar.
 - Improved playlist drag-and-drop with a visible grip, drop-target highlight, and edge auto-scroll so tracks can be reordered through longer playlists more reliably.
 - Kept delete mode inside the same scrollable playlist overlay so tracks deeper in the queue can be reached and removed without resizing the window.
