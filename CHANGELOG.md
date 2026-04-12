@@ -44,3 +44,5 @@
 - Audited the archived visualizer sources into migration buckets and refreshed the roadmap to prioritize the next safe visualizer ports and remaining shell-hardening work.
 - Reworked shuffle playback so BeatBox does not replay already-heard tracks during the current shuffled cycle until every other track has been played.
 - Added repeat modes for `off`, `repeat song`, and `repeat playlist`, including a compact transport dropdown and matching settings control.
+- Made the stage progress bar interactive so users can click or drag it to seek within the current song.
+- Fixed `Repeat Song` so BeatBox now immediately replays the current track when it ends instead of waiting for another manual `Play` click.

@@ -29,7 +29,8 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
 - Playlist creation now uses a dedicated multi-file picker while `Add Track` stays focused on single-song imports
 - The transport overlay now includes a shuffle toggle that avoids replaying tracks until the full shuffled cycle is exhausted, keeps previous-track support through shuffle history, and shows a clear active highlight when shuffle is enabled
-- The transport overlay now includes a repeat control with `off`, `repeat song`, and `repeat playlist` modes, plus a compact dropdown for switching modes in place
+- The transport overlay now includes a repeat control with `off`, `repeat song`, and `repeat playlist` modes, plus a compact dropdown for switching modes in place, and `repeat song` now replays immediately when the track ends
+- The transport progress bar now supports click-and-drag scrubbing so users can seek within the current song directly from the stage
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
 - The settings visualizer picker now uses a compact custom dark BeatBox dropdown with its own scrollbar, and the obsolete `Engine`/`Mode` summary cards have been removed
 - The `Metallic Candy` renderer now keeps its scene constants at module scope so the helper draw functions stay type-safe and free of TypeScript private-member access errors
@@ -109,14 +110,15 @@ Use this quick first-run checklist after pressing `F5`:
 13. Toggle shuffle from the transport controls and confirm advancing tracks randomizes playlist playback without replaying an already-heard song until the shuffled cycle is exhausted, while `Previous` still walks back through shuffle history.
 14. Confirm the shuffle icon gains the bright pink active treatment when shuffle is on and returns to the neutral treatment when shuffle is off.
 15. Open the repeat dropdown from the transport controls and verify `Repeat Off`, `Repeat Song`, and `Repeat Playlist` can all be selected.
-16. Confirm `Repeat Song` keeps replaying the current track when it ends.
+16. Confirm `Repeat Song` immediately starts the same track again when it ends without needing another `Play` click.
 17. Confirm `Repeat Playlist` restarts the playlist after the final track, including starting a fresh non-repeating shuffle cycle when shuffle is also enabled.
-18. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-19. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-20. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
-21. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-22. Collapse and expand the transport pod, then adjust volume from the stage overlay.
-23. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
+18. Click and drag across the transport progress bar and confirm the current song seeks immediately to the chosen position.
+19. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+20. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+21. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+22. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+23. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+24. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
 
 ## Design Direction
 

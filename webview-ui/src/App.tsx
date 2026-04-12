@@ -376,11 +376,21 @@ export function App() {
         return;
       }
 
-      setCurrentIndex((index) => {
-        if (repeatMode === 'one') {
-          return index;
+      if (repeatMode === 'one') {
+        playbackIntentRef.current = true;
+        setNeedsExplicitStart(false);
+        setErrorMessage(null);
+        audio.currentTime = 0;
+        const replayPromise = audio.play();
+        if (replayPromise) {
+          void replayPromise.catch((error) => {
+            handlePlaybackError(error);
+          });
         }
+        return;
+      }
 
+      setCurrentIndex((index) => {
         if (shuffleEnabled) {
           if (trackCount === 1) {
             if (repeatPlaylistEnabled) {
@@ -649,6 +659,18 @@ export function App() {
   const updateRepeatMode = (mode: RepeatMode) => {
     setRepeatMode(mode);
     setIsRepeatMenuOpen(false);
+  };
+
+  const seekToProgress = (nextProgress: number) => {
+    const audio = audioRef.current;
+
+    if (!audio || !Number.isFinite(audio.duration) || audio.duration <= 0) {
+      return;
+    }
+
+    const clampedProgress = Math.min(1, Math.max(0, nextProgress));
+    audio.currentTime = clampedProgress * audio.duration;
+    setProgress(clampedProgress);
   };
 
   const skipTrack = () => {
@@ -1109,9 +1131,17 @@ export function App() {
                       }}
                     />
                   </label>
-                  <div className="beatbox-progress-track">
+                  <label className="beatbox-progress-track" aria-label="Seek through track">
                     <span style={{ width: `${Math.max(2, progress * 100)}%` }} />
-                  </div>
+                    <input
+                      type="range"
+                      min="0"
+                      max="1000"
+                      step="1"
+                      value={Math.round(progress * 1000)}
+                      onChange={(event) => seekToProgress(Number(event.target.value) / 1000)}
+                    />
+                  </label>
                 </>
               ) : null}
             </div>
