@@ -33,48 +33,48 @@ BeatBox ships as a Pink Pixel extension with a visualizer-first interface, local
 <table>
   <tr>
     <td align="center">
-      <img src="screenshots/metallic_candy.png" alt="BeatBox with Metallic Candy visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/metallic_candy_bfeitz.png" alt="BeatBox with Metallic Candy visualizer" width="100%">
       <br>
       <sub><strong>Metallic Candy</strong></sub>
     </td>
     <td align="center">
-      <img src="screenshots/pixel_heartbeat.png" alt="BeatBox with Pixel Heartbeat visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/pixel_heartbeat_x7xwad.png" alt="BeatBox with Pixel Heartbeat visualizer" width="100%">
       <br>
       <sub><strong>Pixel Heartbeat</strong></sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/rainbow_waveform.png" alt="BeatBox with Rainbow Waveform visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/rainbow_waveform_rlswnr.png" alt="BeatBox with Rainbow Waveform visualizer" width="100%">
       <br>
       <sub><strong>Rainbow Waveform</strong></sub>
     </td>
     <td align="center">
-      <img src="screenshots/radial_void.png" alt="BeatBox with Radial Void visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/radial_void_kai8aa.png" alt="BeatBox with Radial Void visualizer" width="100%">
       <br>
       <sub><strong>Radial Void</strong></sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/sonic_candy.png" alt="BeatBox with Sonic Candy visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/sonic_candy_yinueq.png" alt="BeatBox with Sonic Candy visualizer" width="100%">
       <br>
       <sub><strong>Sonic Candy</strong></sub>
     </td>
     <td align="center">
-      <img src="screenshots/synthwave.png" alt="BeatBox with Synthwave visualizer" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/synthwave_dafmux.png" alt="BeatBox with Synthwave visualizer" width="100%">
       <br>
       <sub><strong>Synthwave</strong></sub>
     </td>
   </tr>
   <tr>
     <td align="center">
-      <img src="screenshots/playlist.png" alt="BeatBox playlist overlay" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/playlist_pbjnju.png" alt="BeatBox playlist overlay" width="100%">
       <br>
       <sub><strong>Playlist Overlay</strong></sub>
     </td>
     <td align="center">
-      <img src="screenshots/settings.png" alt="BeatBox settings panel" width="100%">
+      <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985548/settings_rtskwd.png" alt="BeatBox settings panel" width="100%">
       <br>
       <sub><strong>Settings Panel</strong></sub>
     </td>
@@ -120,7 +120,7 @@ Archived experiments like `Sonic Sphere` and `Swirling Binary` remain intentiona
 4. Use the stage transport to play, pause, seek, shuffle, repeat, and adjust volume.
 5. Open the playlist overlay to reorder or remove tracks.
 
-## Privacy And Scope
+## Privacy
 
 BeatBox is a local-first extension:
 
@@ -133,29 +133,6 @@ BeatBox is a local-first extension:
 
 - VS Code `1.85.0` or newer
 - Local audio files such as common music formats supported by the embedded webview audio element
-
-## Development
-
-```bash
-npm install
-npm run build
-```
-
-Useful commands:
-
-- `npm run build` builds the webview UI and the extension host
-- `npm run typecheck:webview` runs the dedicated React/webview TypeScript pass
-- `npm run watch` watches extension TypeScript
-- `npm run watch:webview` rebuilds the webview bundle on change
-- `npm run watch:all` runs both watch tasks in parallel
-- `npm run package` builds and packages a release-ready `.vsix` into `dist/`
-
-To run BeatBox locally in VS Code:
-
-1. Open the repo in VS Code.
-2. Run `npm install`.
-3. Press `F5` and choose `Run BeatBox Extension`.
-4. In the Extension Development Host, open BeatBox from the activity bar or Explorer.
 
 ## Pink Pixel
 
