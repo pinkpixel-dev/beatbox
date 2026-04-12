@@ -20,20 +20,20 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - `webview-ui/` is a standalone React + TypeScript app built with Vite.
 - Tailwind v4 is integrated through the official Vite plugin.
 - The shell now uses a compact header-action pattern instead of persistent explainer panels.
-- The header action row now includes an explicit new-playlist control ahead of add-audio so restored sessions can be intentionally replaced without ambiguous delete behavior.
-- When no tracks are loaded, the view stays intentionally sparse with a compact square launcher for load/settings actions.
+- The header action row now includes a dedicated create-playlist control ahead of add-track so a new multi-song queue can replace the current playlist in one move.
+- When no tracks are loaded, the view stays intentionally sparse with a compact launcher whose tighter spacing keeps `Add Track`, `Create Playlist`, and `Settings` visible in shorter sidebars.
 - When tracks exist, the visualizer stage becomes the dominant surface and playlist/settings move into overlays.
 - Playback controls now sit as a compact overlay inside the stage instead of reserving a dedicated footer band.
-- The transport overlay is now collapsible and includes inline volume.
-- The settings modal now uses a custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview while keeping the picker aligned with BeatBox styling.
+- The transport overlay is now collapsible, includes inline volume, and exposes a shuffle toggle that randomizes playlist playback while keeping a previous-track history.
+- The settings modal now uses a compact custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview, keeps long visualizer lists scrollable, and removes the obsolete `Engine`/`Mode` info cards.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
 - The first-load playback path now runs through a single active-track synchronization flow so importing a track does not double-load the audio element.
-- The first-import load path now registers media readiness listeners before reloading the element, which removes the remaining race where the first `Load Audio` could leave BeatBox on the empty state until a second attempt.
+- The first-import load path now registers media readiness listeners before reloading the element, which removes the remaining race where the first `Add Track` could leave BeatBox on the empty state until a second attempt.
 - The webview root no longer uses React `StrictMode`, which avoids development-time remount cycles that were destabilizing first-run pause/resume behavior inside the VS Code webview.
 - The webview now snapshots queue/session metadata with `getState`/`setState` and stores imported `File` objects in IndexedDB, allowing BeatBox to rebuild the loaded session if VS Code recreates the webview unexpectedly.
 - Playback UI state now follows real media events instead of optimistic toggles, which keeps the `Start Playing` fallback visible when autoplay does not actually begin.
-- The playback layer handles file drop, queue state, transport controls, analyser setup, visualizer selection, delete mode, drag-reorder, and playback-intent handoff across track changes.
+- The playback layer handles file drop, single-track imports, create-playlist bulk imports, queue state, transport controls, analyser setup, visualizer selection, delete mode, drag-reorder, shuffle history, and playback-intent handoff across track changes.
 
 ### Visualizer Runtime
 
@@ -55,6 +55,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - No automated tests are in place yet.
 - Audio file data stays transient in-memory; there is no workspace-backed media library yet.
 - First-import behavior still needs dedicated smoke coverage in an actual VS Code webview so future playback refactors cannot quietly regress it.
+- The new create-playlist replacement flow and shuffle-history traversal also need dedicated regression coverage in the Extension Development Host.
 - First-run pause/resume also needs dedicated smoke coverage in the Extension Development Host because webview-specific remount quirks are easy to miss in a plain browser.
 - Unexpected webview recreation should now be survivable, but it still needs explicit regression coverage so the IndexedDB-backed restore path stays healthy.
 - More visualizers still need cleanup and migration inventory detail before broader parity claims.

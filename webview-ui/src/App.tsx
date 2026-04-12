@@ -22,6 +22,7 @@ interface PersistedBeatBoxState {
   selectedVisualizerId: string;
   autoplayOnAdd: boolean;
   loopPlaylist: boolean;
+  shuffleEnabled: boolean;
   volume: number;
   needsExplicitStart: boolean;
   isTransportCollapsed: boolean;
@@ -137,15 +138,18 @@ export function App() {
   const [isVisualizerMenuOpen, setIsVisualizerMenuOpen] = useState(false);
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
   const [loopPlaylist, setLoopPlaylist] = useState(true);
+  const [shuffleEnabled, setShuffleEnabled] = useState(false);
   const [volume, setVolume] = useState(0.8);
   const [isHydrating, setIsHydrating] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const singleTrackInputRef = useRef<HTMLInputElement | null>(null);
+  const playlistInputRef = useRef<HTMLInputElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const playlistRef = useRef<PlaylistTrack[]>([]);
   const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
+  const shuffleHistoryRef = useRef<string[]>([]);
   const vscodeApiRef = useRef<VsCodeApi<PersistedBeatBoxState> | null>(null);
   const visualizerMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -247,6 +251,7 @@ export function App() {
         setSelectedVisualizerId(savedState.selectedVisualizerId || visualizers[0]?.id || '');
         setAutoplayOnAdd(savedState.autoplayOnAdd ?? true);
         setLoopPlaylist(savedState.loopPlaylist ?? true);
+        setShuffleEnabled(savedState.shuffleEnabled ?? false);
         setVolume(savedState.volume ?? 0.8);
         setNeedsExplicitStart(restoredTracks.length > 0 ? (savedState.needsExplicitStart ?? true) : false);
         setIsTransportCollapsed(savedState.isTransportCollapsed ?? false);
@@ -288,6 +293,7 @@ export function App() {
       selectedVisualizerId,
       autoplayOnAdd,
       loopPlaylist,
+      shuffleEnabled,
       volume,
       needsExplicitStart,
       isTransportCollapsed
@@ -301,6 +307,7 @@ export function App() {
     needsExplicitStart,
     playlist,
     selectedVisualizerId,
+    shuffleEnabled,
     volume
   ]);
 
@@ -336,6 +343,21 @@ export function App() {
       }
 
       setCurrentIndex((index) => {
+        if (shuffleEnabled) {
+          if (trackCount === 1) {
+            if (loopPlaylist) {
+              return 0;
+            }
+
+            playbackIntentRef.current = false;
+            setIsPlaying(false);
+            return index;
+          }
+
+          pushCurrentTrackToShuffleHistory(index);
+          return pickRandomTrackIndex(trackCount, index);
+        }
+
         const nextIndex = index + 1;
 
         if (nextIndex < trackCount) {
@@ -372,7 +394,7 @@ export function App() {
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('play', handlePlay);
     };
-  }, [loopPlaylist]);
+  }, [loopPlaylist, shuffleEnabled]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -526,12 +548,51 @@ export function App() {
     void playCurrentTrack();
   };
 
+  const pickRandomTrackIndex = (trackCount: number, excludedIndex: number) => {
+    if (trackCount <= 1) {
+      return excludedIndex;
+    }
+
+    let nextIndex = excludedIndex;
+
+    while (nextIndex === excludedIndex) {
+      nextIndex = Math.floor(Math.random() * trackCount);
+    }
+
+    return nextIndex;
+  };
+
+  const pushCurrentTrackToShuffleHistory = (index: number) => {
+    const trackId = playlistRef.current[index]?.id;
+
+    if (!trackId) {
+      return;
+    }
+
+    const history = shuffleHistoryRef.current;
+
+    if (history[history.length - 1] === trackId) {
+      return;
+    }
+
+    history.push(trackId);
+  };
+
   const skipTrack = () => {
     if (!hasTracks) {
       return;
     }
 
     setCurrentIndex((index) => {
+      if (shuffleEnabled) {
+        if (playlist.length === 1) {
+          return loopPlaylist ? 0 : index;
+        }
+
+        pushCurrentTrackToShuffleHistory(index);
+        return pickRandomTrackIndex(playlist.length, index);
+      }
+
       if (index + 1 < playlist.length) {
         return index + 1;
       }
@@ -545,6 +606,24 @@ export function App() {
       return;
     }
 
+    if (shuffleEnabled) {
+      setCurrentIndex((index) => {
+        const history = shuffleHistoryRef.current;
+
+        while (history.length > 0) {
+          const previousTrackId = history.pop();
+          const previousIndex = playlistRef.current.findIndex((track) => track.id === previousTrackId);
+
+          if (previousIndex >= 0) {
+            return previousIndex;
+          }
+        }
+
+        return index;
+      });
+      return;
+    }
+
     setCurrentIndex((index) => {
       if (index > 0) {
         return index - 1;
@@ -554,11 +633,23 @@ export function App() {
     });
   };
 
-  const handleFiles = async (files: FileList | File[]) => {
-    const supportedFiles = Array.from(files).filter(
+  const handleFiles = async (
+    files: FileList | File[],
+    options?: {
+      replace?: boolean;
+    }
+  ) => {
+    const receivedFiles = Array.from(files);
+
+    if (receivedFiles.length === 0) {
+      return;
+    }
+
+    const supportedFiles = receivedFiles.filter(
       (file) => file.type.startsWith('audio/') || AUDIO_FILE_EXTENSION_PATTERN.test(file.name)
     );
-    const hadExistingPlaylist = playlistRef.current.length > 0;
+    const shouldReplacePlaylist = options?.replace ?? false;
+    const hadExistingPlaylist = !shouldReplacePlaylist && playlistRef.current.length > 0;
 
     if (supportedFiles.length === 0) {
       setErrorMessage('BeatBox only accepts audio files right now.');
@@ -580,46 +671,42 @@ export function App() {
       })
     );
 
-    setPlaylist((current) => {
-      const nextPlaylist = [...current, ...nextTracks];
-      if (current.length === 0) {
-        setCurrentIndex(0);
-      }
-      return nextPlaylist;
-    });
+    if (shouldReplacePlaylist) {
+      pausePlayback();
+      shuffleHistoryRef.current = [];
+      setDeleteMode(false);
+      setIsPlaylistOpen(false);
+      setCurrentIndex(0);
+      setProgress(0);
+      setIsAudioReady(false);
+      setNeedsExplicitStart(!autoplayOnAdd);
+      setPlaylist((current) => {
+        for (const track of current) {
+          URL.revokeObjectURL(track.objectUrl);
+          void deleteTrackFile(track.id);
+        }
 
-    if (!hadExistingPlaylist && autoplayOnAdd) {
+        return nextTracks;
+      });
+    } else {
+      setPlaylist((current) => {
+        const nextPlaylist = [...current, ...nextTracks];
+        if (current.length === 0) {
+          setCurrentIndex(0);
+        }
+        return nextPlaylist;
+      });
+    }
+
+    if ((shouldReplacePlaylist || !hadExistingPlaylist) && autoplayOnAdd) {
       playbackIntentRef.current = true;
       setNeedsExplicitStart(false);
-    } else if (!hadExistingPlaylist) {
+    } else if (shouldReplacePlaylist || !hadExistingPlaylist) {
       playbackIntentRef.current = false;
       setNeedsExplicitStart(true);
     }
 
     setErrorMessage(null);
-  };
-
-  const clearPlaylist = () => {
-    pausePlayback();
-    setPlaylist((current) => {
-      for (const track of current) {
-        URL.revokeObjectURL(track.objectUrl);
-        void deleteTrackFile(track.id);
-      }
-      return [];
-    });
-    setCurrentIndex(0);
-    setProgress(0);
-    setDeleteMode(false);
-    setNeedsExplicitStart(false);
-    setIsAudioReady(false);
-    setIsPlaylistOpen(false);
-    setErrorMessage(null);
-
-    if (audioRef.current) {
-      audioRef.current.removeAttribute('src');
-      audioRef.current.load();
-    }
   };
 
   const removeTrack = (trackId: string) => {
@@ -689,6 +776,14 @@ export function App() {
     setIsSettingsOpen(false);
   };
 
+  const openSingleTrackPicker = () => {
+    singleTrackInputRef.current?.click();
+  };
+
+  const openPlaylistPicker = () => {
+    playlistInputRef.current?.click();
+  };
+
   const openSettings = () => {
     setIsSettingsOpen(true);
     setIsPlaylistOpen(false);
@@ -699,14 +794,26 @@ export function App() {
     <main className="beatbox-shell">
       <audio ref={audioRef} preload="metadata" />
       <input
-        ref={fileInputRef}
+        ref={singleTrackInputRef}
+        type="file"
+        accept="audio/*"
+        className="beatbox-hidden-input"
+        onChange={(event) => {
+          if (event.target.files) {
+            void handleFiles(event.target.files);
+          }
+          event.currentTarget.value = '';
+        }}
+      />
+      <input
+        ref={playlistInputRef}
         type="file"
         accept="audio/*"
         multiple
         className="beatbox-hidden-input"
         onChange={(event) => {
           if (event.target.files) {
-            void handleFiles(event.target.files);
+            void handleFiles(event.target.files, { replace: true });
           }
           event.currentTarget.value = '';
         }}
@@ -719,16 +826,15 @@ export function App() {
         </div>
         <div className="beatbox-header-actions">
           <IconButton
-            label="New playlist"
-            title="Start a new playlist"
-            onClick={clearPlaylist}
-            disabled={!hasTracks}
+            label="Create playlist"
+            title="Create playlist"
+            onClick={openPlaylistPicker}
             icon={<NewPlaylistIcon />}
           />
           <IconButton
-            label="Add audio"
-            title="Add audio"
-            onClick={() => fileInputRef.current?.click()}
+            label="Add track"
+            title="Add track"
+            onClick={openSingleTrackPicker}
             icon={<PlusIcon />}
           />
           <IconButton
@@ -777,8 +883,11 @@ export function App() {
           </div>
         ) : !hasTracks ? (
           <div className="beatbox-empty-state">
-            <button type="button" className="beatbox-empty-button beatbox-primary" onClick={() => fileInputRef.current?.click()}>
-              Load Audio
+            <button type="button" className="beatbox-empty-button beatbox-primary" onClick={openSingleTrackPicker}>
+              Add Track
+            </button>
+            <button type="button" className="beatbox-empty-button" onClick={openPlaylistPicker}>
+              Create Playlist
             </button>
             <button type="button" className="beatbox-empty-button" onClick={openSettings}>
               Settings
@@ -833,6 +942,17 @@ export function App() {
                     onClick={skipTrack}
                     disabled={!hasTracks}
                     icon={<NextIcon />}
+                  />
+                  <IconButton
+                    label="Shuffle"
+                    title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
+                    onClick={() => {
+                      shuffleHistoryRef.current = [];
+                      setShuffleEnabled((value) => !value);
+                    }}
+                    disabled={!hasTracks}
+                    icon={<ShuffleIcon />}
+                    isActive={shuffleEnabled}
                   />
                 </div>
                 <button
@@ -914,6 +1034,10 @@ export function App() {
                         if (deleteMode) {
                           removeTrack(track.id);
                           return;
+                        }
+
+                        if (shuffleEnabled && index !== currentIndex) {
+                          pushCurrentTrackToShuffleHistory(currentIndex);
                         }
 
                         setCurrentIndex(index);
@@ -1004,22 +1128,14 @@ export function App() {
               <label className="beatbox-toggle">
                 <input
                   type="checkbox"
-                  checked={autoplayOnAdd}
-                  onChange={(event) => setAutoplayOnAdd(event.target.checked)}
+                  checked={shuffleEnabled}
+                  onChange={(event) => {
+                    shuffleHistoryRef.current = [];
+                    setShuffleEnabled(event.target.checked);
+                  }}
                 />
-                <span>Autoplay after first import</span>
+                <span>Shuffle playlist</span>
               </label>
-
-              <div className="beatbox-meta-grid">
-                <div>
-                  <span>Engine</span>
-                  <strong>{isAudioReady ? 'Ready' : 'Idle'}</strong>
-                </div>
-                <div>
-                  <span>Mode</span>
-                  <strong>{selectedVisualizer.tags.join(' · ')}</strong>
-                </div>
-              </div>
             </section>
           </div>
         ) : null}
@@ -1099,6 +1215,19 @@ function TrashIcon() {
       <path d="M19 6l-1 14H6L5 6" />
       <path d="M10 10v6" />
       <path d="M14 10v6" />
+    </SvgIcon>
+  );
+}
+
+function ShuffleIcon() {
+  return (
+    <SvgIcon>
+      <path d="M17 3h4v4" />
+      <path d="M21 3l-6 6" />
+      <path d="M5 7h4l3 3" />
+      <path d="M5 17h4l3-3" />
+      <path d="M15 15l6 6" />
+      <path d="M17 21h4v-4" />
     </SvgIcon>
   );
 }

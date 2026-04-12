@@ -15,8 +15,12 @@
 
 ## 2026-04-11
 
+- Split the import flow into `Add Track` for single-song picks and `Create Playlist` for multi-file playlist creation, including queue replacement from the header and empty-state launcher.
+- Tightened the empty-state launcher spacing and button sizing so the home actions stay visible in shorter sidebar heights.
+- Added a shuffle toggle to the transport controls and settings, with random next-track behavior plus previous-track traversal through shuffle history.
+- Compacted the settings visualizer selector, reduced dropdown text sizing, added an internal scrollbar for long visualizer lists, and removed the obsolete `Engine` and `Mode` cards.
 - Tightened the sidebar layout so narrow widths do not push the stage off-screen as easily.
-- Changed the empty state into a compact square launcher panel.
+- Changed the empty state into a compact launcher panel.
 - Added a `Start Playing` stage overlay to make first-run playback more reliable when autoplay does not immediately engage.
 - Changed the canvas fit logic to constrain the visualizer to an aspect-ratio box inside the stage so shrinking vertically keeps the scene visible.
 - Updated the first-load playback path to try playing the imported track directly from the file-selection flow.

@@ -12,9 +12,9 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 
 - VS Code activity bar container plus an Explorer sidebar section for BeatBox
 - React + Vite + Tailwind v4 webview app bundled into the extension
-- Minimal header-action UI with icon controls for add, delete mode, playlist, and settings
-- The header now includes a dedicated `New playlist` action before `Add audio` so users can intentionally reset a restored session and start fresh
-- Compact square blank-state launcher when no audio is loaded, and a visualizer-first stage when tracks exist
+- Minimal header-action UI with icon controls for create-playlist, add-track, delete mode, playlist, and settings
+- The header now includes a dedicated `Create playlist` action before `Add track` so users can replace the current queue with a multi-song playlist in one step
+- Compact blank-state launcher when no audio is loaded, with tighter button spacing so short sidebars still keep `Add Track`, `Create Playlist`, and `Settings` visible
 - Playlist and settings shown as overlay panels instead of permanent sidebar blocks
 - Local audio queue with drag-and-drop and file-picker ingestion
 - Drag-and-drop playlist reordering inside the playlist overlay
@@ -23,12 +23,14 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Visualizer rendering based on a fixed scene ratio so resize scales the composition instead of distorting it
 - Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
 - First imported track now follows a single load/play pipeline so it does not need a second import before BeatBox recognizes it
-- First-click audio loading now attaches readiness listeners before forcing the media reload, so the first imported track consistently advances into the visualizer stage instead of waiting for a second `Load Audio`
-- The webview now mounts BeatBox without React `StrictMode`, preventing intermittent first-run remount resets that could bounce the UI back to the empty `Load Audio` screen after pausing
+- First-click audio loading now attaches readiness listeners before forcing the media reload, so the first imported track consistently advances into the visualizer stage instead of waiting for a second `Add Track`
+- The webview now mounts BeatBox without React `StrictMode`, preventing intermittent first-run remount resets that could bounce the UI back to the empty `Add Track` screen after pausing
 - BeatBox now persists loaded-session metadata through the VS Code webview state API and caches imported files in IndexedDB, so an unexpected webview recreation can restore the visualizer session instead of dropping back to the home screen
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
+- Playlist creation now uses a dedicated multi-file picker while `Add Track` stays focused on single-song imports
+- The transport overlay now includes a shuffle toggle for random playlist playback, with previous-track support that follows shuffle history
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
-- The settings visualizer picker now uses a custom dark BeatBox dropdown so the expanded menu stays readable inside the VS Code webview instead of falling back to a white native popup
+- The settings visualizer picker now uses a compact custom dark BeatBox dropdown with its own scrollbar, and the obsolete `Engine`/`Mode` summary cards have been removed
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
 - Visualizer contract plus the first migrated module: `Pixel Party`
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
@@ -72,7 +74,7 @@ To run the extension in VS Code:
 5. In the Extension Development Host, find BeatBox either:
    - in the Activity Bar as its own BeatBox icon, or
    - in the Explorer sidebar as a `BeatBox` section
-6. Use the header icons to add tracks, open the playlist, or open settings.
+6. Use the header icons to create a playlist, add a single track, open the playlist, or open settings.
 7. Test playback, playlist reordering, and visualizer scaling in the main stage.
 
 ## VS Code Debugging
@@ -92,18 +94,20 @@ Use this quick first-run checklist after pressing `F5`:
 2. Confirm `BeatBox` appears in the Explorer sidebar as its own section.
 3. Confirm the BeatBox activity bar icon also appears in the left rail.
 4. Open either BeatBox view and verify the branded UI loads instead of the fallback build warning.
-5. Confirm the empty state stays minimal and only shows `Load Audio` and `Settings`.
-6. Use `Load Audio` and confirm imported files move BeatBox into the fullscreen visualizer layout.
-7. Open the playlist overlay and verify drag-and-drop reorders tracks.
-8. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
-9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
-10. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme with readable option text.
-11. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-12. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-13. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
-14. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-15. Use the new header playlist-reset icon and confirm the current queue clears so the empty `Load Audio` launcher returns.
-16. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+5. Confirm the empty state stays minimal and keeps `Add Track`, `Create Playlist`, and `Settings` visible even in a shorter sidebar.
+6. Use `Add Track` and confirm a single imported file moves BeatBox into the fullscreen visualizer layout.
+7. Use `Create Playlist`, select multiple audio files at once, and confirm the queue is replaced with the new playlist in one action.
+8. Open the playlist overlay and verify drag-and-drop reorders tracks.
+9. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
+10. Open `Settings` and verify the visualizer selector plus autoplay, loop, and shuffle toggles respond.
+11. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme, the text stays compact, and a scrollbar appears once the list grows tall.
+12. Confirm the `Engine` and `Mode` cards are no longer present in the settings modal.
+13. Toggle shuffle from the transport controls and confirm advancing tracks randomizes playlist playback while `Previous` walks back through shuffle history.
+14. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+15. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+16. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+17. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+18. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 
 ## Design Direction
 
@@ -114,6 +118,7 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 - Port additional canvas-first visualizers into the shared module system
 - Introduce message passing between the extension host and the webview for persisted preferences
 - Add playlist persistence and visualizer selection restore
+- Add regression coverage around the dedicated `Create Playlist` multi-file import flow and shuffle traversal
 - Add a targeted smoke test around first-import behavior in the VS Code webview so this regression stays locked down
 - Add a matching smoke test around first-run pause/resume so the visualizer screen cannot regress back to the empty state
 - Add a smoke test that simulates unexpected webview recreation and verifies the queue restores from cached session state
