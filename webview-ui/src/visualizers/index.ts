@@ -6,10 +6,12 @@ import { pixelPartyVisualizer } from './pixelParty';
 import { rainbowWaveformVisualizer } from './rainbowWaveform';
 import{ bubblegumBlissVisualizer } from './bubblegumBliss';
 import { synthwaveVisualizer } from './synthwave';
+import { sonicCandyVisualizer } from './sonicCandy';
 
 export const visualizers: VisualizerModule[] = [
   metallicCandyVisualizer,
   synthwaveVisualizer,
+  sonicCandyVisualizer,
   pixelPartyVisualizer,
   confettiBlastVisualizer,
   lumenadeVisualizer,
