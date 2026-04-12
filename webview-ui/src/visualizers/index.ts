@@ -16,6 +16,7 @@ import { pixelHeartbeatVisualizer } from './pixelHeartbeat';
 import { radialVoidVisualizer } from './radialVoid';
 import { rainbowWaveformVisualizer } from './rainbowWaveform';
 import { starfieldVisualizer } from './starfield';
+import { solarFlareVisualizer } from './solarFlare';
 import { sonicCandyVisualizer } from './sonicCandy';
 import { synthBoardVisualizer } from './synthBoard';
 import { synthwaveVisualizer } from './synthwave';
@@ -37,6 +38,7 @@ export const visualizers: VisualizerModule[] = [
   chibiMeterVisualizer,
   unicornMagicVisualizer,
   kaleidoscopeVisualizer,
+  solarFlareVisualizer,
   mindPulseVisualizer,
   synthBoardVisualizer,
   pixelPartyVisualizer,
