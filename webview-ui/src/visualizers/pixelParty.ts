@@ -202,7 +202,7 @@ class PixelStar {
 class PixelPartyVisualizer implements VisualizerInstance {
   private static readonly SCENE_WIDTH = 1600;
   private static readonly SCENE_HEIGHT = 900;
-  private static readonly BASE_SPRITE_SCALE = 10;
+  private static readonly BASE_SPRITE_SCALE = 18;
   private width = 0;
   private height = 0;
   private dpr = 1;
@@ -359,10 +359,10 @@ function drawPixelScene(
   ctx.fillStyle = skyGradient;
   ctx.fillRect(0, 0, width, height * 0.6);
 
-  const sunScale = 0.9 + pulse * 0.28;
+  const sunScale = 1 + pulse * 0.45;
   ctx.fillStyle = 'rgba(255, 246, 194, 0.85)';
   ctx.beginPath();
-  ctx.arc(width * 0.82, height * 0.18, 42 * sunScale, 0, Math.PI * 2);
+ ctx.arc(width * 0.82, height * 0.18, 70 * sunScale, 0, Math.PI * 2);
   ctx.fill();
 
   ctx.fillStyle = colors.grass;
@@ -386,7 +386,7 @@ function drawPixelClouds(
   time: number
 ): void {
   const drift = time * 0.02;
-  const unit = Math.max(8, Math.min(width, height) / 18);
+  const unit = Math.max(8, Math.min(width, height) / 12);
 
   for (let index = 0; index < 5; index += 1) {
     const cloudWidth = unit * 2.4;
