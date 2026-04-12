@@ -1327,34 +1327,36 @@ export function App() {
                 </div>
               </label>
 
-              <label className="beatbox-toggle">
-                <input
-                  type="checkbox"
-                  checked={autoplayOnAdd}
-                  onChange={(event) => setAutoplayOnAdd(event.target.checked)}
-                />
-                <span>Autoplay on first load</span>
-              </label>
+              <div className="beatbox-settings-scroll">
+                <label className="beatbox-toggle">
+                  <input
+                    type="checkbox"
+                    checked={autoplayOnAdd}
+                    onChange={(event) => setAutoplayOnAdd(event.target.checked)}
+                  />
+                  <span>Autoplay on first load</span>
+                </label>
 
-              <label className="beatbox-field">
-                <span>Repeat</span>
-                <select value={repeatMode} onChange={(event) => updateRepeatMode(event.target.value as RepeatMode)}>
-                  <option value="off">Off</option>
-                  <option value="one">Repeat song</option>
-                  <option value="all">Repeat playlist</option>
-                </select>
-              </label>
+                <label className="beatbox-field">
+                  <span>Repeat</span>
+                  <select value={repeatMode} onChange={(event) => updateRepeatMode(event.target.value as RepeatMode)}>
+                    <option value="off">Off</option>
+                    <option value="one">Repeat song</option>
+                    <option value="all">Repeat playlist</option>
+                  </select>
+                </label>
 
-              <label className="beatbox-toggle">
-                <input
-                  type="checkbox"
-                  checked={shuffleEnabled}
-                  onChange={(event) => {
-                    updateShuffleEnabled(event.target.checked);
-                  }}
-                />
-                <span>Shuffle playlist</span>
-              </label>
+                <label className="beatbox-toggle">
+                  <input
+                    type="checkbox"
+                    checked={shuffleEnabled}
+                    onChange={(event) => {
+                      updateShuffleEnabled(event.target.checked);
+                    }}
+                  />
+                  <span>Shuffle playlist</span>
+                </label>
+              </div>
             </section>
           </div>
         ) : null}

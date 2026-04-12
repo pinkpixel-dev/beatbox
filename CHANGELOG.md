@@ -9,6 +9,7 @@
 - Fixed the playlist panel sizing so rows keep a stable height and overflow vertically instead of compressing as more tracks are added, and tightened the playlist plus settings option row heights for a denser list view.
 - Restored the settings visualizer dropdown scrollbar after the density update by letting the settings modal show overflow, and prevented playlist rows from shrinking inside the scroll column.
 - Tightened the playlist row padding a bit more and nudged the drag-grip dot matrix down and right for cleaner handle alignment.
+- Reworked the settings layout so the modal itself scrolls when the sidebar gets shorter, while the visualizer dropdown keeps a stable readable menu height during vertical resize.
 
 ## 2026-04-10
 
