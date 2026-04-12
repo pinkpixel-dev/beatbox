@@ -3,7 +3,7 @@
   "displayName": "BeatBox",
   "description": "Play local music in the VS Code sidebar with a polished playlist UI and immersive bundled visualizers.",
   "version": "1.0.0",
-  "publisher": "pinkpixel-dev",
+  "publisher": "pinkpixel",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",
   "galleryBanner": {
