@@ -20,6 +20,11 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Drag-and-drop playlist reordering inside the playlist overlay
 - Tiny transport overlay anchored over the stage instead of consuming layout space below it
 - Collapsible transport pod with volume so the user can minimize controls while music is playing
+- Playlist overlay now uses its own internal scrollbar so long queues can be browsed without resizing the VS Code sidebar
+- Playlist drag-and-drop now includes a visible grip, drop-target highlight, and edge auto-scroll so tracks can be reordered deeper in long queues
+- Playlist rows now show a single truncated track title with ellipsis, and the extra filesize line has been removed to keep the queue compact
+- Playlist rows and settings visualizer options now use a shorter vertical footprint so longer lists fit more items before scrolling
+- The settings visualizer dropdown now keeps its own scrollbar visible again after the denser option sizing update, so lower visualizers remain reachable
 - Visualizer rendering based on a fixed scene ratio so resize scales the composition instead of distorting it
 - Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
 - First imported track now follows a single load/play pipeline so it does not need a second import before BeatBox recognizes it
@@ -102,24 +107,28 @@ Use this quick first-run checklist after pressing `F5`:
 5. Confirm the empty state stays minimal and keeps `Add Track`, `Create Playlist`, and `Settings` visible even in a shorter sidebar.
 6. Use `Add Track` and confirm a single imported file moves BeatBox into the fullscreen visualizer layout.
 7. Use `Create Playlist`, select multiple audio files at once, and confirm the queue is replaced with the new playlist in one action.
-8. Open the playlist overlay and verify drag-and-drop reorders tracks.
-9. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
-10. Open `Settings` and verify the visualizer selector, autoplay toggle, repeat selector, and shuffle toggle respond.
-11. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme, the text stays compact, and a scrollbar appears once the list grows tall.
-12. Confirm the `Engine` and `Mode` cards are no longer present in the settings modal.
-13. Toggle shuffle from the transport controls and confirm advancing tracks randomizes playlist playback without replaying an already-heard song until the shuffled cycle is exhausted, while `Previous` still walks back through shuffle history.
-14. Confirm the shuffle icon gains the bright pink active treatment when shuffle is on and returns to the neutral treatment when shuffle is off.
-15. Open the repeat dropdown from the transport controls and verify `Repeat Off`, `Repeat Song`, and `Repeat Playlist` can all be selected.
-16. Confirm `Repeat Song` immediately starts the same track again when it ends without needing another `Play` click.
-17. Confirm `Repeat Playlist` restarts the playlist after the final track, including starting a fresh non-repeating shuffle cycle when shuffle is also enabled.
-18. Click and drag across the transport progress bar and confirm the current song seeks immediately to the chosen position.
-19. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-20. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-21. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
-22. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-23. Collapse and expand the transport pod, then adjust volume from the stage overlay.
-24. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
-25. Switch through `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` and confirm each visualizer mounts, animates, and reacts to playback without breaking transport or queue state.
+8. Open the playlist overlay and verify the track list becomes scrollable instead of forcing the whole sidebar to grow taller.
+9. Confirm long track names truncate with an ellipsis inside the playlist row instead of overflowing sideways, and that the filesize is no longer shown.
+10. Add enough tracks to exceed the playlist panel height and confirm the rows keep a stable height while the overlay itself scrolls vertically instead of squishing the items.
+11. Confirm the playlist overlay no longer shows an unnecessary horizontal scrollbar and still allows vertical scrolling through the queue.
+12. Drag a track near the top or bottom of the playlist overlay and confirm the list auto-scrolls so longer queues can still be reordered.
+13. Toggle delete mode with the trash icon, scroll through the playlist, and confirm clicking a track removes it.
+14. Open `Settings` and verify the visualizer selector, autoplay toggle, repeat selector, and shuffle toggle respond.
+15. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme, the text stays compact, the option rows are denser, and a scrollbar remains visible so lower visualizers are still reachable.
+16. Confirm the `Engine` and `Mode` cards are no longer present in the settings modal.
+17. Toggle shuffle from the transport controls and confirm advancing tracks randomizes playlist playback without replaying an already-heard song until the shuffled cycle is exhausted, while `Previous` still walks back through shuffle history.
+18. Confirm the shuffle icon gains the bright pink active treatment when shuffle is on and returns to the neutral treatment when shuffle is off.
+19. Open the repeat dropdown from the transport controls and verify `Repeat Off`, `Repeat Song`, and `Repeat Playlist` can all be selected.
+20. Confirm `Repeat Song` immediately starts the same track again when it ends without needing another `Play` click.
+21. Confirm `Repeat Playlist` restarts the playlist after the final track, including starting a fresh non-repeating shuffle cycle when shuffle is also enabled.
+22. Click and drag across the transport progress bar and confirm the current song seeks immediately to the chosen position.
+23. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+24. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+25. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+26. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+27. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+28. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
+29. Switch through `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` and confirm each visualizer mounts, animates, and reacts to playback without breaking transport or queue state.
 
 ## Design Direction
 

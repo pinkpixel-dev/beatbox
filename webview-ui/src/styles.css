@@ -488,18 +488,25 @@ select {
 
 .beatbox-modal {
   display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 0.8rem;
   margin-top: 0.15rem;
+  height: min(30rem, calc(100% - 0.3rem));
+  min-height: 0;
   max-height: calc(100% - 0.3rem);
   padding: 0.85rem;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(19, 12, 28, 0.96), rgba(10, 7, 16, 0.98));
   box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
 }
 
 .beatbox-settings-modal {
+  height: auto;
   max-width: none;
+  grid-template-rows: auto;
+  overflow: visible;
 }
 
 .beatbox-modal-header {
@@ -536,46 +543,99 @@ select {
 }
 
 .beatbox-modal-list {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 0.5rem;
   padding: 0;
   margin: 0;
+  flex: 1 1 auto;
+  min-height: 0;
   list-style: none;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(236, 72, 153, 0.72) rgba(255, 255, 255, 0.06);
 }
 
 .beatbox-modal-item {
+  flex: 0 0 auto;
   border: 1px solid rgba(255, 255, 255, 0.05);
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+  overflow: hidden;
+  transition:
+    border-color 140ms ease,
+    background 140ms ease,
+    transform 140ms ease,
+    box-shadow 140ms ease;
 }
 
 .beatbox-modal-item.is-active {
   border-color: rgba(236, 72, 153, 0.44);
 }
 
+.beatbox-modal-item.is-drop-target {
+  border-color: rgba(236, 72, 153, 0.8);
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.12), rgba(139, 92, 246, 0.08));
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.03),
+    0 10px 22px rgba(236, 72, 153, 0.12);
+  transform: translateY(-1px);
+}
+
 .beatbox-modal-item-button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.75rem;
   width: 100%;
-  padding: 0.85rem 0.95rem;
+  min-width: 0;
+  min-height: 3.35rem;
+  padding: 0.58rem 0.8rem;
   border: 0;
   background: transparent;
   color: inherit;
   text-align: left;
   cursor: pointer;
+  align-items: center;
 }
 
 .beatbox-modal-item-button.is-delete {
+  grid-template-columns: minmax(0, 1fr);
   color: #ffd2df;
 }
 
-.beatbox-modal-item-button span,
-.beatbox-modal-item-button small {
+.beatbox-modal-item-button > span,
+.beatbox-modal-item-button > small {
   display: block;
+  min-width: 0;
 }
 
-.beatbox-modal-item-button small {
-  margin-top: 0.2rem;
-  color: var(--beatbox-muted);
+.beatbox-modal-item-copy {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.92rem;
+}
+
+.beatbox-modal-item-grip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  inline-size: 1.55rem;
+  block-size: 1.55rem;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 226, 240, 0.68);
+  flex-shrink: 0;
+}
+
+.beatbox-modal-item-grip svg {
+  inline-size: 0.78rem;
+  block-size: 0.78rem;
 }
 
 .beatbox-field,
@@ -610,13 +670,13 @@ select {
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  min-height: 2.45rem;
-  padding: 0.65rem 0.85rem;
+  min-height: 2.2rem;
+  padding: 0.5rem 0.72rem;
   border: 1px solid rgba(236, 72, 153, 0.45);
   border-radius: 16px;
   background: linear-gradient(180deg, rgba(29, 20, 42, 0.98), rgba(22, 15, 33, 0.98));
   color: var(--beatbox-text);
-  font-size: 0.84rem;
+  font-size: 0.76rem;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   box-shadow:
@@ -655,8 +715,8 @@ select {
   right: 0;
   z-index: 4;
   display: grid;
-  gap: 0.35rem;
-  padding: 0.45rem;
+  gap: 0.28rem;
+  padding: 0.35rem;
   border: 1px solid rgba(236, 72, 153, 0.28);
   border-radius: 18px;
   background:
@@ -666,8 +726,10 @@ select {
     0 18px 40px rgba(0, 0, 0, 0.45),
     0 0 0 1px rgba(255, 255, 255, 0.03);
   backdrop-filter: blur(18px);
-  max-height: min(14rem, calc(100vh - 14rem));
-  overflow-y: auto;
+  max-height: min(11rem, calc(100vh - 18rem));
+  overflow-x: hidden;
+  overflow-y: scroll;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(236, 72, 153, 0.72) rgba(255, 255, 255, 0.06);
 }
@@ -678,13 +740,14 @@ select {
   justify-content: space-between;
   gap: 0.75rem;
   width: 100%;
-  padding: 0.62rem 0.78rem;
+  min-height: 2.1rem;
+  padding: 0.45rem 0.65rem;
   border: 0;
   border-radius: 14px;
   background: transparent;
   color: rgba(255, 244, 250, 0.92);
   text-align: left;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   letter-spacing: 0.11em;
   text-transform: uppercase;
   transition:
@@ -706,7 +769,7 @@ select {
 
 .beatbox-select-option small {
   color: rgba(255, 220, 240, 0.75);
-  font-size: 0.62rem;
+  font-size: 0.56rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
 }
@@ -739,11 +802,17 @@ select {
   width: 0.55rem;
 }
 
+.beatbox-modal-list::-webkit-scrollbar {
+  width: 0.55rem;
+}
+
+.beatbox-modal-list::-webkit-scrollbar-track,
 .beatbox-select-menu::-webkit-scrollbar-track {
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.05);
 }
 
+.beatbox-modal-list::-webkit-scrollbar-thumb,
 .beatbox-select-menu::-webkit-scrollbar-thumb {
   border-radius: 999px;
   background: linear-gradient(180deg, rgba(236, 72, 153, 0.9), rgba(139, 92, 246, 0.8));

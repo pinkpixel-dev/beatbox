@@ -152,11 +152,13 @@ export function App() {
   const playlistRef = useRef<PlaylistTrack[]>([]);
   const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
+  const playlistListRef = useRef<HTMLUListElement | null>(null);
   const shuffleHistoryRef = useRef<string[]>([]);
   const shufflePlayedRef = useRef<string[]>([]);
   const vscodeApiRef = useRef<VsCodeApi<PersistedBeatBoxState> | null>(null);
   const visualizerMenuRef = useRef<HTMLDivElement | null>(null);
   const repeatMenuRef = useRef<HTMLDivElement | null>(null);
+  const [dragOverTrackId, setDragOverTrackId] = useState<string | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
   const selectedVisualizer =
@@ -871,6 +873,32 @@ export function App() {
     });
   };
 
+  const clearPlaylistDragState = () => {
+    dragTrackIdRef.current = null;
+    setDragOverTrackId(null);
+  };
+
+  const autoScrollPlaylistList = (clientY: number) => {
+    const list = playlistListRef.current;
+
+    if (!list) {
+      return;
+    }
+
+    const bounds = list.getBoundingClientRect();
+    const edgeThreshold = 56;
+    const scrollStep = 18;
+
+    if (clientY < bounds.top + edgeThreshold) {
+      list.scrollBy({ top: -scrollStep });
+      return;
+    }
+
+    if (clientY > bounds.bottom - edgeThreshold) {
+      list.scrollBy({ top: scrollStep });
+    }
+  };
+
   const openPlaylist = () => {
     setIsPlaylistOpen(true);
     setIsSettingsOpen(false);
@@ -1160,18 +1188,50 @@ export function App() {
                   <CloseIcon />
                 </button>
               </div>
-              <ul className="beatbox-modal-list">
+              <ul
+                ref={playlistListRef}
+                className="beatbox-modal-list"
+                onDragOver={(event) => {
+                  if (deleteMode) {
+                    return;
+                  }
+
+                  event.preventDefault();
+                  autoScrollPlaylistList(event.clientY);
+                }}
+                onDragLeave={(event) => {
+                  if (event.currentTarget.contains(event.relatedTarget as Node | null)) {
+                    return;
+                  }
+
+                  setDragOverTrackId(null);
+                }}
+              >
                 {playlist.map((track, index) => (
                   <li
                     key={track.id}
-                    className={index === currentIndex ? 'beatbox-modal-item is-active' : 'beatbox-modal-item'}
+                    className={[
+                      'beatbox-modal-item',
+                      index === currentIndex ? 'is-active' : '',
+                      dragOverTrackId === track.id ? 'is-drop-target' : ''
+                    ]
+                      .filter(Boolean)
+                      .join(' ')}
                     draggable={!deleteMode}
                     onDragStart={() => {
                       dragTrackIdRef.current = track.id;
+                      setDragOverTrackId(track.id);
                     }}
                     onDragOver={(event) => {
                       if (!deleteMode) {
                         event.preventDefault();
+                        setDragOverTrackId(track.id);
+                        autoScrollPlaylistList(event.clientY);
+                      }
+                    }}
+                    onDragEnter={() => {
+                      if (!deleteMode) {
+                        setDragOverTrackId(track.id);
                       }
                     }}
                     onDrop={() => {
@@ -1179,8 +1239,9 @@ export function App() {
                       if (!deleteMode && sourceId) {
                         moveTrack(sourceId, track.id);
                       }
-                      dragTrackIdRef.current = null;
+                      clearPlaylistDragState();
                     }}
+                    onDragEnd={clearPlaylistDragState}
                   >
                     <button
                       type="button"
@@ -1199,8 +1260,12 @@ export function App() {
                         setIsPlaylistOpen(false);
                       }}
                     >
-                      <span>{track.name}</span>
-                      <small>{track.sizeLabel}</small>
+                      {!deleteMode ? (
+                        <span className="beatbox-modal-item-grip" aria-hidden="true">
+                          <GripIcon />
+                        </span>
+                      ) : null}
+                      <span className="beatbox-modal-item-copy">{track.name}</span>
                     </button>
                   </li>
                 ))}
@@ -1487,6 +1552,19 @@ function VolumeIcon() {
     <SvgIcon>
       <path d="M4 10h4l5-4v12l-5-4H4Z" />
       <path d="M17 9a4 4 0 0 1 0 6" />
+    </SvgIcon>
+  );
+}
+
+function GripIcon() {
+  return (
+    <SvgIcon>
+      <circle cx="9" cy="7" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="7" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="12" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="9" cy="17" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="15" cy="17" r="0.9" fill="currentColor" stroke="none" />
     </SvgIcon>
   );
 }

@@ -28,7 +28,11 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - The shuffle control now gains a bright Pink Pixel active treatment when enabled so the transport state reads clearly at a glance.
 - The transport now also exposes a compact repeat-mode dropdown so users can switch between repeat-off, repeat-song, and repeat-playlist without leaving the stage, and repeat-song immediately restarts playback when the current track finishes.
 - The stage transport progress bar now doubles as a seek control, allowing click and drag scrubbing through the current song.
-- The settings modal now uses a compact custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview, keeps long visualizer lists scrollable, and removes the obsolete `Engine`/`Mode` info cards.
+- The playlist overlay is now a constrained panel with its own scrollbar, so long queues and delete-mode browsing do not require resizing the VS Code window.
+- Playlist rows now render as a single-line truncated title without a filesize sublabel, which keeps the queue compact and prevents sideways overflow from introducing a horizontal scrollbar.
+- The playlist panel now uses a fixed capped height with a vertical flex stack so queue rows retain a stable height and the list scrolls instead of collapsing when more tracks are added.
+- Playlist reordering now shows a dedicated drag grip, highlights the current drop target, and auto-scrolls the list when a dragged item nears the top or bottom edge of the overlay.
+- The settings modal now uses a compact custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview, keeps long visualizer lists scrollable with a visible internal scrollbar, uses denser option rows, and removes the obsolete `Engine`/`Mode` info cards.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
 - The first-load playback path now runs through a single active-track synchronization flow so importing a track does not double-load the audio element.
@@ -37,7 +41,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - The webview now snapshots queue/session metadata with `getState`/`setState` and stores imported `File` objects in IndexedDB, allowing BeatBox to rebuild the loaded session if VS Code recreates the webview unexpectedly.
 - Playback UI state now follows real media events instead of optimistic toggles, which keeps the `Start Playing` fallback visible when autoplay does not actually begin.
 - The webview build now runs a dedicated TypeScript pass before bundling so visualizer module mistakes are caught earlier.
-- The playback layer handles file drop, single-track imports, create-playlist bulk imports, queue state, transport controls, analyser setup, visualizer selection, delete mode, drag-reorder, non-repeating shuffle cycles, repeat modes with immediate repeat-song restart, shuffle history, and playback-intent handoff across track changes.
+- The playback layer handles file drop, single-track imports, create-playlist bulk imports, queue state, transport controls, analyser setup, visualizer selection, delete mode, scrollable playlist browsing, single-line queue title truncation, drag-reorder with auto-scroll feedback, non-repeating shuffle cycles, repeat modes with immediate repeat-song restart, shuffle history, and playback-intent handoff across track changes.
 
 ### Visualizer Runtime
 

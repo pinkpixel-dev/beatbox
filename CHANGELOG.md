@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-04-12
+
+- Made the playlist overlay a constrained modal with its own scrollbar so long queues can be browsed in-place without resizing the BeatBox sidebar.
+- Improved playlist drag-and-drop with a visible grip, drop-target highlight, and edge auto-scroll so tracks can be reordered through longer playlists more reliably.
+- Kept delete mode inside the same scrollable playlist overlay so tracks deeper in the queue can be reached and removed without resizing the window.
+- Simplified playlist rows to title-only labels with ellipsis truncation and removed the extra filesize line so long names no longer force a horizontal scrollbar.
+- Fixed the playlist panel sizing so rows keep a stable height and overflow vertically instead of compressing as more tracks are added, and tightened the playlist plus settings option row heights for a denser list view.
+- Restored the settings visualizer dropdown scrollbar after the density update by letting the settings modal show overflow, and prevented playlist rows from shrinking inside the scroll column.
+
 ## 2026-04-10
 
 - Scaffolded the initial BeatBox VS Code extension structure with a registered sidebar view, activity bar container, and CSP-safe webview loader.
