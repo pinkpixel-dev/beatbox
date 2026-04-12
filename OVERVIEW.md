@@ -25,6 +25,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - When tracks exist, the visualizer stage becomes the dominant surface and playlist/settings move into overlays.
 - Playback controls now sit as a compact overlay inside the stage instead of reserving a dedicated footer band.
 - The transport overlay is now collapsible and includes inline volume.
+- The settings modal now uses a custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview while keeping the picker aligned with BeatBox styling.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
 - The first-load playback path now runs through a single active-track synchronization flow so importing a track does not double-load the audio element.

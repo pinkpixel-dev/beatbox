@@ -28,6 +28,7 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - BeatBox now persists loaded-session metadata through the VS Code webview state API and caches imported files in IndexedDB, so an unexpected webview recreation can restore the visualizer session instead of dropping back to the home screen
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
+- The settings visualizer picker now uses a custom dark BeatBox dropdown so the expanded menu stays readable inside the VS Code webview instead of falling back to a white native popup
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
 - Visualizer contract plus the first migrated module: `Pixel Party`
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
@@ -96,12 +97,13 @@ Use this quick first-run checklist after pressing `F5`:
 7. Open the playlist overlay and verify drag-and-drop reorders tracks.
 8. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
 9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
-10. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-11. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-12. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
-13. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-14. Use the new header playlist-reset icon and confirm the current queue clears so the empty `Load Audio` launcher returns.
-15. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+10. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme with readable option text.
+11. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+12. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+13. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+14. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+15. Use the new header playlist-reset icon and confirm the current queue clears so the empty `Load Audio` launcher returns.
+16. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 
 ## Design Direction
 

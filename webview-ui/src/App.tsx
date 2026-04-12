@@ -134,6 +134,7 @@ export function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [deleteMode, setDeleteMode] = useState(false);
   const [isTransportCollapsed, setIsTransportCollapsed] = useState(false);
+  const [isVisualizerMenuOpen, setIsVisualizerMenuOpen] = useState(false);
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
   const [loopPlaylist, setLoopPlaylist] = useState(true);
   const [volume, setVolume] = useState(0.8);
@@ -146,6 +147,7 @@ export function App() {
   const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
   const vscodeApiRef = useRef<VsCodeApi<PersistedBeatBoxState> | null>(null);
+  const visualizerMenuRef = useRef<HTMLDivElement | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
   const selectedVisualizer =
@@ -160,6 +162,40 @@ export function App() {
   useEffect(() => {
     playlistRef.current = playlist;
   }, [playlist]);
+
+  useEffect(() => {
+    if (!isVisualizerMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (visualizerMenuRef.current?.contains(event.target as Node)) {
+        return;
+      }
+
+      setIsVisualizerMenuOpen(false);
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsVisualizerMenuOpen(false);
+      }
+    };
+
+    window.addEventListener('pointerdown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+
+    return () => {
+      window.removeEventListener('pointerdown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isVisualizerMenuOpen]);
+
+  useEffect(() => {
+    if (!isSettingsOpen) {
+      setIsVisualizerMenuOpen(false);
+    }
+  }, [isSettingsOpen]);
 
   useEffect(() => {
     vscodeApiRef.current = getVsCodeApi();
@@ -909,16 +945,42 @@ export function App() {
 
               <label className="beatbox-field">
                 <span>Visualizer</span>
-                <select
-                  value={selectedVisualizer.id}
-                  onChange={(event) => setSelectedVisualizerId(event.target.value)}
-                >
-                  {visualizers.map((entry) => (
-                    <option key={entry.id} value={entry.id}>
-                      {entry.name}
-                    </option>
-                  ))}
-                </select>
+                <div className="beatbox-select" ref={visualizerMenuRef}>
+                  <button
+                    type="button"
+                    className={isVisualizerMenuOpen ? 'beatbox-select-button is-open' : 'beatbox-select-button'}
+                    aria-haspopup="listbox"
+                    aria-expanded={isVisualizerMenuOpen}
+                    onClick={() => setIsVisualizerMenuOpen((value) => !value)}
+                  >
+                    <span>{selectedVisualizer.name}</span>
+                    <CollapseIcon />
+                  </button>
+                  {isVisualizerMenuOpen ? (
+                    <div className="beatbox-select-menu" role="listbox" aria-label="Visualizer">
+                      {visualizers.map((entry) => {
+                        const isSelected = entry.id === selectedVisualizer.id;
+
+                        return (
+                          <button
+                            key={entry.id}
+                            type="button"
+                            role="option"
+                            aria-selected={isSelected}
+                            className={isSelected ? 'beatbox-select-option is-selected' : 'beatbox-select-option'}
+                            onClick={() => {
+                              setSelectedVisualizerId(entry.id);
+                              setIsVisualizerMenuOpen(false);
+                            }}
+                          >
+                            <span>{entry.name}</span>
+                            {isSelected ? <small>Selected</small> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </div>
               </label>
 
               <label className="beatbox-toggle">
