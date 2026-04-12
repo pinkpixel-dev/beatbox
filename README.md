@@ -28,9 +28,11 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - BeatBox now persists loaded-session metadata through the VS Code webview state API and caches imported files in IndexedDB, so an unexpected webview recreation can restore the visualizer session instead of dropping back to the home screen
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
 - Playlist creation now uses a dedicated multi-file picker while `Add Track` stays focused on single-song imports
-- The transport overlay now includes a shuffle toggle for random playlist playback, with previous-track support that follows shuffle history
+- The transport overlay now includes a shuffle toggle for random playlist playback, with previous-track support that follows shuffle history and a clear active highlight when shuffle is enabled
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
 - The settings visualizer picker now uses a compact custom dark BeatBox dropdown with its own scrollbar, and the obsolete `Engine`/`Mode` summary cards have been removed
+- The `Metallic Candy` renderer now keeps its scene constants at module scope so the helper draw functions stay type-safe and free of TypeScript private-member access errors
+- The webview build now runs an explicit TypeScript check before bundling, and the visualizer canvas shows an in-stage fallback card if a renderer throws during init, resize, or render
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
 - Visualizer contract plus the first migrated module: `Pixel Party`
 - Documentation baseline, roadmap, inventory, and Apache 2.0 licensing
@@ -60,6 +62,7 @@ npm run build
 Useful commands:
 
 - `npm run build` builds the webview UI and the extension host
+- `npm run typecheck:webview` runs the dedicated React/webview TypeScript pass without bundling
 - `npm run watch` watches extension TypeScript
 - `npm run watch:webview` rebuilds the webview bundle on change
 - `npm run watch:all` runs both watch tasks in parallel from the terminal
@@ -103,11 +106,13 @@ Use this quick first-run checklist after pressing `F5`:
 11. Expand the visualizer dropdown in `Settings` and confirm the menu uses the dark BeatBox theme, the text stays compact, and a scrollbar appears once the list grows tall.
 12. Confirm the `Engine` and `Mode` cards are no longer present in the settings modal.
 13. Toggle shuffle from the transport controls and confirm advancing tracks randomizes playlist playback while `Previous` walks back through shuffle history.
-14. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-15. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-16. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
-17. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-18. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+14. Confirm the shuffle icon gains the bright pink active treatment when shuffle is on and returns to the neutral treatment when shuffle is off.
+15. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
+16. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+17. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+18. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+19. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+20. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
 
 ## Design Direction
 
@@ -116,8 +121,8 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 ## Next Steps
 
 - Port additional canvas-first visualizers into the shared module system
-- Introduce message passing between the extension host and the webview for persisted preferences
-- Add playlist persistence and visualizer selection restore
+- Introduce message passing between the extension host and the webview for extension-backed preferences
+- Add real extension preference persistence for autoplay, loop, shuffle, collapsed transport state, and default visualizer selection
 - Add regression coverage around the dedicated `Create Playlist` multi-file import flow and shuffle traversal
 - Add a targeted smoke test around first-import behavior in the VS Code webview so this regression stays locked down
 - Add a matching smoke test around first-run pause/resume so the visualizer screen cannot regress back to the empty state

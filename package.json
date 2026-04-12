@@ -78,8 +78,9 @@
     }
   },
   "scripts": {
-    "build": "npm run build:webview && tsc -p ./",
+    "build": "npm run typecheck:webview && npm run build:webview && tsc -p ./",
     "build:webview": "npm --workspace webview-ui run build",
+    "typecheck:webview": "npm --workspace webview-ui run typecheck",
     "watch": "tsc -w -p ./",
     "watch:webview": "npm --workspace webview-ui run dev",
     "watch:all": "npm-run-all -p watch watch:webview",

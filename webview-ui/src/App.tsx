@@ -953,6 +953,7 @@ export function App() {
                     disabled={!hasTracks}
                     icon={<ShuffleIcon />}
                     isActive={shuffleEnabled}
+                    activeTone="pink"
                   />
                 </div>
                 <button
@@ -1153,7 +1154,8 @@ function IconButton({
   title,
   disabled = false,
   isActive = false,
-  isPrimary = false
+  isPrimary = false,
+  activeTone = 'default'
 }: {
   icon: ReactNode;
   label: string;
@@ -1162,10 +1164,12 @@ function IconButton({
   disabled?: boolean;
   isActive?: boolean;
   isPrimary?: boolean;
+  activeTone?: 'default' | 'pink';
 }) {
   const className = [
     'beatbox-icon-button',
     isActive ? 'is-active' : '',
+    isActive && activeTone === 'pink' ? 'is-accent-pink' : '',
     isPrimary ? 'is-primary' : ''
   ]
     .filter(Boolean)

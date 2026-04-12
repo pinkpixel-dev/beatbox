@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { VisualizerModule } from '../types';
 
 interface VisualizerCanvasProps {
@@ -17,8 +17,11 @@ export function VisualizerCanvas({
   const frameRef = useRef<HTMLDivElement | null>(null);
   const shellRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [renderError, setRenderError] = useState<string | null>(null);
 
   useEffect(() => {
+    setRenderError(null);
+
     const frame = frameRef.current;
     const shell = shellRef.current;
     const canvas = canvasRef.current;
@@ -33,10 +36,27 @@ export function VisualizerCanvas({
 
     const frequencyData = new Uint8Array(analyser?.frequencyBinCount ?? 128);
     const timeData = new Uint8Array(analyser?.frequencyBinCount ?? 128);
-    const instance = visualizer.create(canvas);
+    let instance;
+
+    try {
+      instance = visualizer.create(canvas);
+    } catch (error) {
+      setRenderError(
+        error instanceof Error
+          ? error.message
+          : `${visualizer.name} could not initialize in the BeatBox canvas runtime.`
+      );
+      return;
+    }
+
     let rafId = 0;
+    let isStopped = false;
 
     const resize = () => {
+      if (isStopped) {
+        return;
+      }
+
       const dpr = window.devicePixelRatio || 1;
       const aspectRatio = visualizer.preferredAspectRatio ?? 16 / 9;
       const frameRect = frame.getBoundingClientRect();
@@ -55,10 +75,24 @@ export function VisualizerCanvas({
 
       shell.style.width = `${width}px`;
       shell.style.height = `${height}px`;
-      instance.resize(width, height, dpr);
+
+      try {
+        instance.resize(width, height, dpr);
+      } catch (error) {
+        isStopped = true;
+        setRenderError(
+          error instanceof Error
+            ? error.message
+            : `${visualizer.name} could not respond to a BeatBox resize event.`
+        );
+      }
     };
 
     const render = (time: number) => {
+      if (isStopped) {
+        return;
+      }
+
       if (analyser) {
         analyser.getByteFrequencyData(frequencyData);
         analyser.getByteTimeDomainData(timeData);
@@ -68,18 +102,29 @@ export function VisualizerCanvas({
       }
 
       const { width, height } = shell.getBoundingClientRect();
-      instance.render({
-        ctx,
-        canvas,
-        frequencyData,
-        timeData,
-        width,
-        height,
-        dpr: window.devicePixelRatio || 1,
-        time,
-        progress,
-        isPlaying
-      });
+
+      try {
+        instance.render({
+          ctx,
+          canvas,
+          frequencyData,
+          timeData,
+          width,
+          height,
+          dpr: window.devicePixelRatio || 1,
+          time,
+          progress,
+          isPlaying
+        });
+      } catch (error) {
+        isStopped = true;
+        setRenderError(
+          error instanceof Error
+            ? error.message
+            : `${visualizer.name} encountered a BeatBox render failure.`
+        );
+        return;
+      }
 
       rafId = window.requestAnimationFrame(render);
     };
@@ -90,6 +135,7 @@ export function VisualizerCanvas({
     rafId = window.requestAnimationFrame(render);
 
     return () => {
+      isStopped = true;
       window.cancelAnimationFrame(rafId);
       resizeObserver.disconnect();
       instance.dispose();
@@ -100,6 +146,12 @@ export function VisualizerCanvas({
     <div ref={frameRef} className="beatbox-canvas-frame">
       <div ref={shellRef} className="beatbox-canvas-shell">
         <canvas ref={canvasRef} className="beatbox-canvas" />
+        {renderError ? (
+          <div className="beatbox-visualizer-fallback">
+            <strong>{visualizer.name} hit a renderer error</strong>
+            <span>{renderError}</span>
+          </div>
+        ) : null}
       </div>
     </div>
   );

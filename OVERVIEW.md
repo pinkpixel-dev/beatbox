@@ -25,6 +25,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - When tracks exist, the visualizer stage becomes the dominant surface and playlist/settings move into overlays.
 - Playback controls now sit as a compact overlay inside the stage instead of reserving a dedicated footer band.
 - The transport overlay is now collapsible, includes inline volume, and exposes a shuffle toggle that randomizes playlist playback while keeping a previous-track history.
+- The shuffle control now gains a bright Pink Pixel active treatment when enabled so the transport state reads clearly at a glance.
 - The settings modal now uses a compact custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview, keeps long visualizer lists scrollable, and removes the obsolete `Engine`/`Mode` info cards.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
@@ -33,13 +34,15 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - The webview root no longer uses React `StrictMode`, which avoids development-time remount cycles that were destabilizing first-run pause/resume behavior inside the VS Code webview.
 - The webview now snapshots queue/session metadata with `getState`/`setState` and stores imported `File` objects in IndexedDB, allowing BeatBox to rebuild the loaded session if VS Code recreates the webview unexpectedly.
 - Playback UI state now follows real media events instead of optimistic toggles, which keeps the `Start Playing` fallback visible when autoplay does not actually begin.
+- The webview build now runs a dedicated TypeScript pass before bundling so visualizer module mistakes are caught earlier.
 - The playback layer handles file drop, single-track imports, create-playlist bulk imports, queue state, transport controls, analyser setup, visualizer selection, delete mode, drag-reorder, shuffle history, and playback-intent handoff across track changes.
 
 ### Visualizer Runtime
 
 - `webview-ui/src/types.ts` defines the shared `VisualizerModule`, `VisualizerInstance`, and `VisualizerFrame` contract.
 - `webview-ui/src/visualizers/index.ts` is the registry entry point.
-- `webview-ui/src/visualizers/metallicCandy.ts` ports the metallic candy meter into the shared renderer contract, is now the default selection, and has been tuned to reduce harsh flashing.
+- `webview-ui/src/components/VisualizerCanvas.tsx` now guards renderer init/resize/render failures and surfaces an in-stage fallback message instead of silently blanking the visualizer area.
+- `webview-ui/src/visualizers/metallicCandy.ts` ports the metallic candy meter into the shared renderer contract, is now the default selection, has been tuned to reduce harsh flashing, and keeps its shared scene constants at module scope so helper functions can reuse them without TypeScript visibility issues.
 - `webview-ui/src/visualizers/pixelParty.ts` is the first normalized renderer, ported from the archived HTML source into a pure canvas module with no embedded upload UI or standalone page controls.
 
 ## Initial Decisions
@@ -51,7 +54,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 
 ## Risks To Address Next
 
-- The current scaffold keeps playback state entirely inside the webview, so preferences do not persist across window reloads yet.
+- The current scaffold still keeps user preferences inside the webview state layer rather than real extension settings, so workspace- or user-level preference sync is not in place yet.
 - No automated tests are in place yet.
 - Audio file data stays transient in-memory; there is no workspace-backed media library yet.
 - First-import behavior still needs dedicated smoke coverage in an actual VS Code webview so future playback refactors cannot quietly regress it.

@@ -37,3 +37,8 @@
 - Added webview session restoration backed by VS Code `getState`/`setState` plus IndexedDB-cached audio files so unexpected webview recreation can restore the loaded BeatBox session instead of falling back to the empty home screen.
 - Added a dedicated header icon to start a new playlist, giving users an explicit way to clear a restored session before loading different tracks.
 - Replaced the settings visualizer native `<select>` with a custom BeatBox-themed dropdown so the expanded menu no longer renders as a white popup with low-contrast options inside the VS Code webview.
+- Moved `Metallic Candy` scene and smoothing constants to module scope so the shared draw helpers no longer trip TypeScript private static access errors in the editor.
+- Added a dedicated `npm run typecheck:webview` pass and folded it into `npm run build` so webview and visualizer TypeScript issues are caught before bundling.
+- Added an in-stage visualizer fallback card so renderer init, resize, or render failures surface as a readable BeatBox error instead of a blank stage.
+- Highlighted the shuffle transport icon with a bright pink active treatment so users can tell at a glance when shuffle is enabled.
+- Audited the archived visualizer sources into migration buckets and refreshed the roadmap to prioritize the next safe visualizer ports and remaining shell-hardening work.
