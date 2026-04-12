@@ -31,3 +31,4 @@
 - Expanded audio-file detection to accept common music file extensions even when the webview reports an empty MIME type for the selected file.
 - Removed React `StrictMode` from the webview root to stop intermittent first-run remount resets that could drop BeatBox back to the empty `Load Audio` screen after pausing.
 - Added webview session restoration backed by VS Code `getState`/`setState` plus IndexedDB-cached audio files so unexpected webview recreation can restore the loaded BeatBox session instead of falling back to the empty home screen.
+- Added a dedicated header icon to start a new playlist, giving users an explicit way to clear a restored session before loading different tracks.

@@ -683,6 +683,13 @@ export function App() {
         </div>
         <div className="beatbox-header-actions">
           <IconButton
+            label="New playlist"
+            title="Start a new playlist"
+            onClick={clearPlaylist}
+            disabled={!hasTracks}
+            icon={<NewPlaylistIcon />}
+          />
+          <IconButton
             label="Add audio"
             title="Add audio"
             onClick={() => fileInputRef.current?.click()}
@@ -1006,6 +1013,18 @@ function PlusIcon() {
     <SvgIcon>
       <path d="M12 5v14" />
       <path d="M5 12h14" />
+    </SvgIcon>
+  );
+}
+
+function NewPlaylistIcon() {
+  return (
+    <SvgIcon>
+      <path d="M4 7h9" />
+      <path d="M4 12h9" />
+      <path d="M4 17h6" />
+      <path d="M17 8v8" />
+      <path d="M13 12h8" />
     </SvgIcon>
   );
 }

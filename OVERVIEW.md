@@ -20,6 +20,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - `webview-ui/` is a standalone React + TypeScript app built with Vite.
 - Tailwind v4 is integrated through the official Vite plugin.
 - The shell now uses a compact header-action pattern instead of persistent explainer panels.
+- The header action row now includes an explicit new-playlist control ahead of add-audio so restored sessions can be intentionally replaced without ambiguous delete behavior.
 - When no tracks are loaded, the view stays intentionally sparse with a compact square launcher for load/settings actions.
 - When tracks exist, the visualizer stage becomes the dominant surface and playlist/settings move into overlays.
 - Playback controls now sit as a compact overlay inside the stage instead of reserving a dedicated footer band.

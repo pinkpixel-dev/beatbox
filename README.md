@@ -13,6 +13,7 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - VS Code activity bar container plus an Explorer sidebar section for BeatBox
 - React + Vite + Tailwind v4 webview app bundled into the extension
 - Minimal header-action UI with icon controls for add, delete mode, playlist, and settings
+- The header now includes a dedicated `New playlist` action before `Add audio` so users can intentionally reset a restored session and start fresh
 - Compact square blank-state launcher when no audio is loaded, and a visualizer-first stage when tracks exist
 - Playlist and settings shown as overlay panels instead of permanent sidebar blocks
 - Local audio queue with drag-and-drop and file-picker ingestion
@@ -99,7 +100,8 @@ Use this quick first-run checklist after pressing `F5`:
 11. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
 12. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
 13. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
-14. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+14. Use the new header playlist-reset icon and confirm the current queue clears so the empty `Load Audio` launcher returns.
+15. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 
 ## Design Direction
 
