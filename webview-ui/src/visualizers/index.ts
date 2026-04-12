@@ -12,6 +12,10 @@ import { starfieldVisualizer } from './starfield';
 import { unicornMagicVisualizer } from './unicornMagic';
 import { liquidCrystalVisualizer } from './liquidCrystal';
 import { kaleidoscopeVisualizer } from './kaleidoscope';
+import { synthBoardVisualizer } from './synthBoard';
+import { mindPulseVisualizer } from './mindPulse';
+import { neuralSynapseVisualizer } from './neuralSynapse';
+import { radialVoidVisualizer } from './radialVoid';
 
 export const visualizers: VisualizerModule[] = [
   metallicCandyVisualizer,
@@ -26,6 +30,10 @@ export const visualizers: VisualizerModule[] = [
   cosmicNebulaVisualizer,
   liquidCrystalVisualizer,
   unicornMagicVisualizer,
-  pixelPartyVisualizer,
-  kaleidoscopeVisualizer
+  radialVoidVisualizer,
+  kaleidoscopeVisualizer,
+  mindPulseVisualizer,
+  synthBoardVisualizer,
+  neuralSynapseVisualizer,
+  pixelPartyVisualizer
 ];
