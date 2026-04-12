@@ -7,14 +7,25 @@ import { rainbowWaveformVisualizer } from './rainbowWaveform';
 import{ bubblegumBlissVisualizer } from './bubblegumBliss';
 import { synthwaveVisualizer } from './synthwave';
 import { sonicCandyVisualizer } from './sonicCandy';
+import { cosmicNebulaVisualizer } from './cosmicNebula';
+import { starfieldVisualizer } from './starfield';
+import { unicornMagicVisualizer } from './unicornMagic';
+import { liquidCrystalVisualizer } from './liquidCrystal';
+import { kaleidoscopeVisualizer } from './kaleidoscope';
 
 export const visualizers: VisualizerModule[] = [
   metallicCandyVisualizer,
   synthwaveVisualizer,
   sonicCandyVisualizer,
+  starfieldVisualizer,
   pixelPartyVisualizer,
   confettiBlastVisualizer,
   lumenadeVisualizer,
   rainbowWaveformVisualizer,
-  bubblegumBlissVisualizer
+  bubblegumBlissVisualizer,
+  cosmicNebulaVisualizer,
+  liquidCrystalVisualizer,
+  unicornMagicVisualizer,
+  pixelPartyVisualizer,
+  kaleidoscopeVisualizer
 ];
