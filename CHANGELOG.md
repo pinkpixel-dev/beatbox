@@ -42,3 +42,5 @@
 - Added an in-stage visualizer fallback card so renderer init, resize, or render failures surface as a readable BeatBox error instead of a blank stage.
 - Highlighted the shuffle transport icon with a bright pink active treatment so users can tell at a glance when shuffle is enabled.
 - Audited the archived visualizer sources into migration buckets and refreshed the roadmap to prioritize the next safe visualizer ports and remaining shell-hardening work.
+- Reworked shuffle playback so BeatBox does not replay already-heard tracks during the current shuffled cycle until every other track has been played.
+- Added repeat modes for `off`, `repeat song`, and `repeat playlist`, including a compact transport dropdown and matching settings control.

@@ -335,6 +335,69 @@ select {
   gap: 0.22rem;
 }
 
+.beatbox-transport-menu-anchor {
+  position: relative;
+}
+
+.beatbox-transport-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 0.45rem);
+  z-index: 5;
+  display: grid;
+  gap: 0.3rem;
+  min-width: 9.75rem;
+  padding: 0.4rem;
+  border: 1px solid rgba(236, 72, 153, 0.28);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(24, 16, 37, 0.98), rgba(15, 10, 24, 0.98)),
+    rgba(10, 7, 15, 0.96);
+  box-shadow:
+    0 18px 40px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.03);
+  backdrop-filter: blur(18px);
+}
+
+.beatbox-transport-menu-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.55rem 0.7rem;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: rgba(255, 244, 250, 0.92);
+  text-align: left;
+  font-size: 0.74rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  transition:
+    background 140ms ease,
+    color 140ms ease,
+    transform 140ms ease;
+}
+
+.beatbox-transport-menu-button:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.beatbox-transport-menu-button.is-selected {
+  background: linear-gradient(90deg, rgba(236, 72, 153, 0.26), rgba(139, 92, 246, 0.2));
+  color: #fff7fb;
+}
+
+.beatbox-transport-menu-button small {
+  color: rgba(255, 220, 240, 0.75);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
 .beatbox-stage-overlay-controls .beatbox-icon-button {
   inline-size: 1.65rem;
   block-size: 1.65rem;

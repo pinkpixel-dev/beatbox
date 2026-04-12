@@ -9,6 +9,7 @@ const AUDIO_FILE_EXTENSION_PATTERN =
 const BEATBOX_DB_NAME = 'beatbox-webview';
 const BEATBOX_DB_VERSION = 1;
 const BEATBOX_TRACK_STORE = 'tracks';
+type RepeatMode = 'off' | 'one' | 'all';
 
 interface PersistedPlaylistTrack {
   id: string;
@@ -21,7 +22,8 @@ interface PersistedBeatBoxState {
   currentIndex: number;
   selectedVisualizerId: string;
   autoplayOnAdd: boolean;
-  loopPlaylist: boolean;
+  repeatMode?: RepeatMode;
+  loopPlaylist?: boolean;
   shuffleEnabled: boolean;
   volume: number;
   needsExplicitStart: boolean;
@@ -136,8 +138,9 @@ export function App() {
   const [deleteMode, setDeleteMode] = useState(false);
   const [isTransportCollapsed, setIsTransportCollapsed] = useState(false);
   const [isVisualizerMenuOpen, setIsVisualizerMenuOpen] = useState(false);
+  const [isRepeatMenuOpen, setIsRepeatMenuOpen] = useState(false);
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
-  const [loopPlaylist, setLoopPlaylist] = useState(true);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>('all');
   const [shuffleEnabled, setShuffleEnabled] = useState(false);
   const [volume, setVolume] = useState(0.8);
   const [isHydrating, setIsHydrating] = useState(true);
@@ -150,14 +153,17 @@ export function App() {
   const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
   const shuffleHistoryRef = useRef<string[]>([]);
+  const shufflePlayedRef = useRef<string[]>([]);
   const vscodeApiRef = useRef<VsCodeApi<PersistedBeatBoxState> | null>(null);
   const visualizerMenuRef = useRef<HTMLDivElement | null>(null);
+  const repeatMenuRef = useRef<HTMLDivElement | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
   const selectedVisualizer =
     visualizers.find((entry) => entry.id === selectedVisualizerId) ?? visualizers[0];
   const hasTracks = playlist.length > 0;
   const showStartOverlay = hasTracks && needsExplicitStart && !isPlaying;
+  const repeatPlaylistEnabled = repeatMode === 'all';
   const queueLabel = useMemo(
     () => `${playlist.length} track${playlist.length === 1 ? '' : 's'}`,
     [playlist.length]
@@ -168,21 +174,25 @@ export function App() {
   }, [playlist]);
 
   useEffect(() => {
-    if (!isVisualizerMenuOpen) {
+    if (!isVisualizerMenuOpen && !isRepeatMenuOpen) {
       return;
     }
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (visualizerMenuRef.current?.contains(event.target as Node)) {
+      const target = event.target as Node;
+
+      if (visualizerMenuRef.current?.contains(target) || repeatMenuRef.current?.contains(target)) {
         return;
       }
 
       setIsVisualizerMenuOpen(false);
+      setIsRepeatMenuOpen(false);
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsVisualizerMenuOpen(false);
+        setIsRepeatMenuOpen(false);
       }
     };
 
@@ -193,13 +203,37 @@ export function App() {
       window.removeEventListener('pointerdown', handlePointerDown);
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isVisualizerMenuOpen]);
+  }, [isRepeatMenuOpen, isVisualizerMenuOpen]);
 
   useEffect(() => {
     if (!isSettingsOpen) {
       setIsVisualizerMenuOpen(false);
     }
   }, [isSettingsOpen]);
+
+  useEffect(() => {
+    if (isTransportCollapsed) {
+      setIsRepeatMenuOpen(false);
+    }
+  }, [isTransportCollapsed]);
+
+  useEffect(() => {
+    const currentTrackId = activeTrack?.id;
+
+    if (!shuffleEnabled) {
+      shufflePlayedRef.current = [];
+      return;
+    }
+
+    if (!currentTrackId) {
+      shufflePlayedRef.current = [];
+      return;
+    }
+
+    if (!shufflePlayedRef.current.includes(currentTrackId)) {
+      shufflePlayedRef.current.push(currentTrackId);
+    }
+  }, [activeTrack?.id, shuffleEnabled]);
 
   useEffect(() => {
     vscodeApiRef.current = getVsCodeApi();
@@ -250,7 +284,7 @@ export function App() {
         );
         setSelectedVisualizerId(savedState.selectedVisualizerId || visualizers[0]?.id || '');
         setAutoplayOnAdd(savedState.autoplayOnAdd ?? true);
-        setLoopPlaylist(savedState.loopPlaylist ?? true);
+        setRepeatMode(savedState.repeatMode ?? (savedState.loopPlaylist === false ? 'off' : 'all'));
         setShuffleEnabled(savedState.shuffleEnabled ?? false);
         setVolume(savedState.volume ?? 0.8);
         setNeedsExplicitStart(restoredTracks.length > 0 ? (savedState.needsExplicitStart ?? true) : false);
@@ -292,7 +326,7 @@ export function App() {
       currentIndex,
       selectedVisualizerId,
       autoplayOnAdd,
-      loopPlaylist,
+      repeatMode,
       shuffleEnabled,
       volume,
       needsExplicitStart,
@@ -303,9 +337,9 @@ export function App() {
     currentIndex,
     isHydrating,
     isTransportCollapsed,
-    loopPlaylist,
     needsExplicitStart,
     playlist,
+    repeatMode,
     selectedVisualizerId,
     shuffleEnabled,
     volume
@@ -343,9 +377,13 @@ export function App() {
       }
 
       setCurrentIndex((index) => {
+        if (repeatMode === 'one') {
+          return index;
+        }
+
         if (shuffleEnabled) {
           if (trackCount === 1) {
-            if (loopPlaylist) {
+            if (repeatPlaylistEnabled) {
               return 0;
             }
 
@@ -355,7 +393,15 @@ export function App() {
           }
 
           pushCurrentTrackToShuffleHistory(index);
-          return pickRandomTrackIndex(trackCount, index);
+          const nextIndex = pickNextShuffledTrackIndex(index, repeatPlaylistEnabled);
+
+          if (nextIndex !== null) {
+            return nextIndex;
+          }
+
+          playbackIntentRef.current = false;
+          setIsPlaying(false);
+          return index;
         }
 
         const nextIndex = index + 1;
@@ -364,7 +410,7 @@ export function App() {
           return nextIndex;
         }
 
-        if (loopPlaylist) {
+        if (repeatPlaylistEnabled) {
           return 0;
         }
 
@@ -394,7 +440,7 @@ export function App() {
       audio.removeEventListener('pause', handlePause);
       audio.removeEventListener('play', handlePlay);
     };
-  }, [loopPlaylist, shuffleEnabled]);
+  }, [repeatMode, repeatPlaylistEnabled, shuffleEnabled]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -548,20 +594,6 @@ export function App() {
     void playCurrentTrack();
   };
 
-  const pickRandomTrackIndex = (trackCount: number, excludedIndex: number) => {
-    if (trackCount <= 1) {
-      return excludedIndex;
-    }
-
-    let nextIndex = excludedIndex;
-
-    while (nextIndex === excludedIndex) {
-      nextIndex = Math.floor(Math.random() * trackCount);
-    }
-
-    return nextIndex;
-  };
-
   const pushCurrentTrackToShuffleHistory = (index: number) => {
     const trackId = playlistRef.current[index]?.id;
 
@@ -578,6 +610,47 @@ export function App() {
     history.push(trackId);
   };
 
+  const pickNextShuffledTrackIndex = (currentIndexValue: number, allowCycleRestart: boolean): number | null => {
+    const currentTrackId = playlistRef.current[currentIndexValue]?.id;
+    const otherTracks = playlistRef.current.filter((_, index) => index !== currentIndexValue);
+
+    if (otherTracks.length === 0) {
+      return null;
+    }
+
+    const playedSet = new Set(shufflePlayedRef.current);
+    let candidates = otherTracks.filter((track) => !playedSet.has(track.id));
+
+    if (candidates.length === 0 && allowCycleRestart) {
+      shufflePlayedRef.current = currentTrackId ? [currentTrackId] : [];
+      const refreshedPlayedSet = new Set(shufflePlayedRef.current);
+      candidates = otherTracks.filter((track) => !refreshedPlayedSet.has(track.id));
+    }
+
+    if (candidates.length === 0) {
+      return null;
+    }
+
+    const nextTrack = candidates[Math.floor(Math.random() * candidates.length)];
+
+    if (!shufflePlayedRef.current.includes(nextTrack.id)) {
+      shufflePlayedRef.current.push(nextTrack.id);
+    }
+
+    return playlistRef.current.findIndex((track) => track.id === nextTrack.id);
+  };
+
+  const updateShuffleEnabled = (enabled: boolean) => {
+    shuffleHistoryRef.current = [];
+    shufflePlayedRef.current = enabled && activeTrack?.id ? [activeTrack.id] : [];
+    setShuffleEnabled(enabled);
+  };
+
+  const updateRepeatMode = (mode: RepeatMode) => {
+    setRepeatMode(mode);
+    setIsRepeatMenuOpen(false);
+  };
+
   const skipTrack = () => {
     if (!hasTracks) {
       return;
@@ -586,18 +659,19 @@ export function App() {
     setCurrentIndex((index) => {
       if (shuffleEnabled) {
         if (playlist.length === 1) {
-          return loopPlaylist ? 0 : index;
+          return repeatPlaylistEnabled ? 0 : index;
         }
 
         pushCurrentTrackToShuffleHistory(index);
-        return pickRandomTrackIndex(playlist.length, index);
+        const nextIndex = pickNextShuffledTrackIndex(index, repeatPlaylistEnabled);
+        return nextIndex ?? index;
       }
 
       if (index + 1 < playlist.length) {
         return index + 1;
       }
 
-      return loopPlaylist ? 0 : index;
+      return repeatPlaylistEnabled ? 0 : index;
     });
   };
 
@@ -629,7 +703,7 @@ export function App() {
         return index - 1;
       }
 
-      return loopPlaylist ? playlist.length - 1 : index;
+      return repeatPlaylistEnabled ? playlist.length - 1 : index;
     });
   };
 
@@ -674,6 +748,7 @@ export function App() {
     if (shouldReplacePlaylist) {
       pausePlayback();
       shuffleHistoryRef.current = [];
+      shufflePlayedRef.current = [];
       setDeleteMode(false);
       setIsPlaylistOpen(false);
       setCurrentIndex(0);
@@ -727,8 +802,11 @@ export function App() {
         setIsPlaylistOpen(false);
         setNeedsExplicitStart(false);
         setIsAudioReady(false);
-        return [];
-      }
+      return [];
+    }
+
+      shuffleHistoryRef.current = shuffleHistoryRef.current.filter((id) => id !== trackId);
+      shufflePlayedRef.current = shufflePlayedRef.current.filter((id) => id !== trackId);
 
       if (removedIndex === currentIndex) {
         if (currentIndex >= nextPlaylist.length) {
@@ -789,6 +867,8 @@ export function App() {
     setIsPlaylistOpen(false);
     setDeleteMode(false);
   };
+
+  const repeatModeLabel = getRepeatModeLabel(repeatMode);
 
   return (
     <main className="beatbox-shell">
@@ -947,14 +1027,58 @@ export function App() {
                     label="Shuffle"
                     title={shuffleEnabled ? 'Disable shuffle' : 'Enable shuffle'}
                     onClick={() => {
-                      shuffleHistoryRef.current = [];
-                      setShuffleEnabled((value) => !value);
+                      updateShuffleEnabled(!shuffleEnabled);
                     }}
                     disabled={!hasTracks}
                     icon={<ShuffleIcon />}
                     isActive={shuffleEnabled}
                     activeTone="pink"
                   />
+                  <div className="beatbox-transport-menu-anchor" ref={repeatMenuRef}>
+                    <IconButton
+                      label="Repeat"
+                      title={`Repeat: ${repeatModeLabel}`}
+                      onClick={() => setIsRepeatMenuOpen((value) => !value)}
+                      disabled={!hasTracks}
+                      icon={<RepeatIcon mode={repeatMode} />}
+                      isActive={repeatMode !== 'off'}
+                      activeTone="pink"
+                    />
+                    {isRepeatMenuOpen && hasTracks ? (
+                      <div className="beatbox-transport-menu" role="menu" aria-label="Repeat mode">
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={repeatMode === 'off'}
+                          className={repeatMode === 'off' ? 'beatbox-transport-menu-button is-selected' : 'beatbox-transport-menu-button'}
+                          onClick={() => updateRepeatMode('off')}
+                        >
+                          <span>Repeat Off</span>
+                          {repeatMode === 'off' ? <small>Selected</small> : null}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={repeatMode === 'one'}
+                          className={repeatMode === 'one' ? 'beatbox-transport-menu-button is-selected' : 'beatbox-transport-menu-button'}
+                          onClick={() => updateRepeatMode('one')}
+                        >
+                          <span>Repeat Song</span>
+                          {repeatMode === 'one' ? <small>Selected</small> : null}
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={repeatMode === 'all'}
+                          className={repeatMode === 'all' ? 'beatbox-transport-menu-button is-selected' : 'beatbox-transport-menu-button'}
+                          onClick={() => updateRepeatMode('all')}
+                        >
+                          <span>Repeat Playlist</span>
+                          {repeatMode === 'all' ? <small>Selected</small> : null}
+                        </button>
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -1117,13 +1241,13 @@ export function App() {
                 <span>Autoplay on first load</span>
               </label>
 
-              <label className="beatbox-toggle">
-                <input
-                  type="checkbox"
-                  checked={loopPlaylist}
-                  onChange={(event) => setLoopPlaylist(event.target.checked)}
-                />
-                <span>Loop playlist</span>
+              <label className="beatbox-field">
+                <span>Repeat</span>
+                <select value={repeatMode} onChange={(event) => updateRepeatMode(event.target.value as RepeatMode)}>
+                  <option value="off">Off</option>
+                  <option value="one">Repeat song</option>
+                  <option value="all">Repeat playlist</option>
+                </select>
               </label>
 
               <label className="beatbox-toggle">
@@ -1131,8 +1255,7 @@ export function App() {
                   type="checkbox"
                   checked={shuffleEnabled}
                   onChange={(event) => {
-                    shuffleHistoryRef.current = [];
-                    setShuffleEnabled(event.target.checked);
+                    updateShuffleEnabled(event.target.checked);
                   }}
                 />
                 <span>Shuffle playlist</span>
@@ -1236,6 +1359,34 @@ function ShuffleIcon() {
   );
 }
 
+function RepeatIcon({ mode }: { mode: RepeatMode }) {
+  return (
+    <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
+      <SvgIcon>
+        <path d="M17 7h3V4" />
+        <path d="M17 17h3v3" />
+        <path d="M3 11V9a2 2 0 0 1 2-2h15" />
+        <path d="M21 13v2a2 2 0 0 1-2 2H4" />
+      </SvgIcon>
+      {mode === 'one' ? (
+        <span
+          style={{
+            position: 'absolute',
+            right: '-0.18rem',
+            bottom: '-0.28rem',
+            fontSize: '0.48rem',
+            fontWeight: 700,
+            lineHeight: 1,
+            color: 'currentColor'
+          }}
+        >
+          1
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 function PlaylistIcon() {
   return (
     <SvgIcon>
@@ -1324,6 +1475,18 @@ function ExpandIcon() {
       <path d="M8 14l4-4l4 4" />
     </SvgIcon>
   );
+}
+
+function getRepeatModeLabel(mode: RepeatMode): string {
+  if (mode === 'one') {
+    return 'Repeat Song';
+  }
+
+  if (mode === 'all') {
+    return 'Repeat Playlist';
+  }
+
+  return 'Repeat Off';
 }
 
 function formatBytes(value: number): string {
