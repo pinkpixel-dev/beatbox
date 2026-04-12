@@ -23,6 +23,8 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
 - First imported track now follows a single load/play pipeline so it does not need a second import before BeatBox recognizes it
 - First-click audio loading now attaches readiness listeners before forcing the media reload, so the first imported track consistently advances into the visualizer stage instead of waiting for a second `Load Audio`
+- The webview now mounts BeatBox without React `StrictMode`, preventing intermittent first-run remount resets that could bounce the UI back to the empty `Load Audio` screen after pausing
+- BeatBox now persists loaded-session metadata through the VS Code webview state API and caches imported files in IndexedDB, so an unexpected webview recreation can restore the visualizer session instead of dropping back to the home screen
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
@@ -95,7 +97,9 @@ Use this quick first-run checklist after pressing `F5`:
 9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
 10. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
 11. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
-12. Collapse and expand the transport pod, then adjust volume from the stage overlay.
+12. Pause the first imported track and confirm BeatBox stays on the visualizer screen so `Play` can resume the same track.
+13. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
+14. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 
 ## Design Direction
 
@@ -107,4 +111,6 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 - Introduce message passing between the extension host and the webview for persisted preferences
 - Add playlist persistence and visualizer selection restore
 - Add a targeted smoke test around first-import behavior in the VS Code webview so this regression stays locked down
+- Add a matching smoke test around first-run pause/resume so the visualizer screen cannot regress back to the empty state
+- Add a smoke test that simulates unexpected webview recreation and verifies the queue restores from cached session state
 - Add tests and packaging polish for Marketplace distribution

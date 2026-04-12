@@ -6,6 +6,120 @@ import { visualizers } from './visualizers';
 
 const AUDIO_FILE_EXTENSION_PATTERN =
   /\.(aac|aif|aiff|flac|m4a|mid|midi|mp3|mp4|oga|ogg|opus|wav|weba|webm)$/i;
+const BEATBOX_DB_NAME = 'beatbox-webview';
+const BEATBOX_DB_VERSION = 1;
+const BEATBOX_TRACK_STORE = 'tracks';
+
+interface PersistedPlaylistTrack {
+  id: string;
+  name: string;
+  sizeLabel: string;
+}
+
+interface PersistedBeatBoxState {
+  playlist: PersistedPlaylistTrack[];
+  currentIndex: number;
+  selectedVisualizerId: string;
+  autoplayOnAdd: boolean;
+  loopPlaylist: boolean;
+  volume: number;
+  needsExplicitStart: boolean;
+  isTransportCollapsed: boolean;
+}
+
+interface VsCodeApi<State> {
+  getState: () => State | undefined;
+  setState: (state: State) => State;
+  postMessage: (message: unknown) => void;
+}
+
+declare global {
+  interface Window {
+    acquireVsCodeApi?: <State>() => VsCodeApi<State>;
+  }
+}
+
+let cachedVsCodeApi: VsCodeApi<PersistedBeatBoxState> | null = null;
+
+function getVsCodeApi(): VsCodeApi<PersistedBeatBoxState> | null {
+  if (cachedVsCodeApi) {
+    return cachedVsCodeApi;
+  }
+
+  if (typeof window.acquireVsCodeApi !== 'function') {
+    return null;
+  }
+
+  cachedVsCodeApi = window.acquireVsCodeApi<PersistedBeatBoxState>();
+  return cachedVsCodeApi;
+}
+
+async function openBeatBoxDatabase(): Promise<IDBDatabase> {
+  return await new Promise((resolve, reject) => {
+    const request = window.indexedDB.open(BEATBOX_DB_NAME, BEATBOX_DB_VERSION);
+
+    request.onerror = () => {
+      reject(request.error ?? new Error('BeatBox could not open its local media cache.'));
+    };
+
+    request.onupgradeneeded = () => {
+      const database = request.result;
+
+      if (!database.objectStoreNames.contains(BEATBOX_TRACK_STORE)) {
+        database.createObjectStore(BEATBOX_TRACK_STORE);
+      }
+    };
+
+    request.onsuccess = () => {
+      resolve(request.result);
+    };
+  });
+}
+
+async function withTrackStore<T>(
+  mode: IDBTransactionMode,
+  operation: (store: IDBObjectStore) => IDBRequest<T>
+): Promise<T> {
+  const database = await openBeatBoxDatabase();
+
+  return await new Promise((resolve, reject) => {
+    const transaction = database.transaction(BEATBOX_TRACK_STORE, mode);
+    const store = transaction.objectStore(BEATBOX_TRACK_STORE);
+    const request = operation(store);
+
+    request.onerror = () => {
+      reject(request.error ?? new Error('BeatBox could not access its local media cache.'));
+    };
+
+    transaction.oncomplete = () => {
+      database.close();
+      resolve(request.result);
+    };
+
+    transaction.onerror = () => {
+      database.close();
+      reject(transaction.error ?? request.error ?? new Error('BeatBox media cache transaction failed.'));
+    };
+
+    transaction.onabort = () => {
+      database.close();
+      reject(transaction.error ?? new Error('BeatBox media cache transaction was aborted.'));
+    };
+  });
+}
+
+async function storeTrackFile(trackId: string, file: File): Promise<void> {
+  await withTrackStore('readwrite', (store) => store.put(file, trackId));
+}
+
+async function readTrackFile(trackId: string): Promise<File | null> {
+  const result = await withTrackStore<File | undefined>('readonly', (store) => store.get(trackId));
+  return result ?? null;
+}
+
+async function deleteTrackFile(trackId: string): Promise<void> {
+  await withTrackStore('readwrite', (store) => store.delete(trackId));
+}
 
 export function App() {
   const [playlist, setPlaylist] = useState<PlaylistTrack[]>([]);
@@ -23,6 +137,7 @@ export function App() {
   const [autoplayOnAdd, setAutoplayOnAdd] = useState(true);
   const [loopPlaylist, setLoopPlaylist] = useState(true);
   const [volume, setVolume] = useState(0.8);
+  const [isHydrating, setIsHydrating] = useState(true);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
@@ -30,6 +145,7 @@ export function App() {
   const playlistRef = useRef<PlaylistTrack[]>([]);
   const playbackIntentRef = useRef(false);
   const dragTrackIdRef = useRef<string | null>(null);
+  const vscodeApiRef = useRef<VsCodeApi<PersistedBeatBoxState> | null>(null);
 
   const activeTrack = playlist[currentIndex] ?? null;
   const selectedVisualizer =
@@ -44,6 +160,119 @@ export function App() {
   useEffect(() => {
     playlistRef.current = playlist;
   }, [playlist]);
+
+  useEffect(() => {
+    vscodeApiRef.current = getVsCodeApi();
+
+    let isCancelled = false;
+
+    const restoreState = async () => {
+      const savedState = vscodeApiRef.current?.getState();
+
+      if (!savedState) {
+        if (!isCancelled) {
+          setIsHydrating(false);
+        }
+        return;
+      }
+
+      try {
+        const restoredTracks: PlaylistTrack[] = [];
+
+        for (const track of savedState.playlist) {
+          const file = await readTrackFile(track.id);
+
+          if (!file) {
+            continue;
+          }
+
+          restoredTracks.push({
+            id: track.id,
+            file,
+            name: track.name,
+            sizeLabel: track.sizeLabel || formatBytes(file.size),
+            objectUrl: URL.createObjectURL(file)
+          });
+        }
+
+        if (isCancelled) {
+          for (const track of restoredTracks) {
+            URL.revokeObjectURL(track.objectUrl);
+          }
+          return;
+        }
+
+        setPlaylist(restoredTracks);
+        setCurrentIndex(
+          restoredTracks.length === 0
+            ? 0
+            : Math.min(Math.max(savedState.currentIndex ?? 0, 0), restoredTracks.length - 1)
+        );
+        setSelectedVisualizerId(savedState.selectedVisualizerId || visualizers[0]?.id || '');
+        setAutoplayOnAdd(savedState.autoplayOnAdd ?? true);
+        setLoopPlaylist(savedState.loopPlaylist ?? true);
+        setVolume(savedState.volume ?? 0.8);
+        setNeedsExplicitStart(restoredTracks.length > 0 ? (savedState.needsExplicitStart ?? true) : false);
+        setIsTransportCollapsed(savedState.isTransportCollapsed ?? false);
+        setErrorMessage(null);
+      } catch (error) {
+        if (!isCancelled) {
+          setErrorMessage(
+            error instanceof Error
+              ? error.message
+              : 'BeatBox could not restore the previous webview session.'
+          );
+        }
+      } finally {
+        if (!isCancelled) {
+          setIsHydrating(false);
+        }
+      }
+    };
+
+    void restoreState();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isHydrating) {
+      return;
+    }
+
+    vscodeApiRef.current?.setState({
+      playlist: playlist.map((track) => ({
+        id: track.id,
+        name: track.name,
+        sizeLabel: track.sizeLabel
+      })),
+      currentIndex,
+      selectedVisualizerId,
+      autoplayOnAdd,
+      loopPlaylist,
+      volume,
+      needsExplicitStart,
+      isTransportCollapsed
+    });
+  }, [
+    autoplayOnAdd,
+    currentIndex,
+    isHydrating,
+    isTransportCollapsed,
+    loopPlaylist,
+    needsExplicitStart,
+    playlist,
+    selectedVisualizerId,
+    volume
+  ]);
+
+  useEffect(() => {
+    if (audioRef.current) {
+      audioRef.current.volume = volume;
+    }
+  }, [volume]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -289,7 +518,7 @@ export function App() {
     });
   };
 
-  const handleFiles = (files: FileList | File[]) => {
+  const handleFiles = async (files: FileList | File[]) => {
     const supportedFiles = Array.from(files).filter(
       (file) => file.type.startsWith('audio/') || AUDIO_FILE_EXTENSION_PATTERN.test(file.name)
     );
@@ -300,13 +529,20 @@ export function App() {
       return;
     }
 
-    const nextTracks = supportedFiles.map((file) => ({
-      id: `${file.name}-${file.size}-${crypto.randomUUID()}`,
-      file,
-      name: file.name,
-      sizeLabel: formatBytes(file.size),
-      objectUrl: URL.createObjectURL(file)
-    }));
+    const nextTracks = await Promise.all(
+      supportedFiles.map(async (file) => {
+        const trackId = `${file.name}-${file.size}-${crypto.randomUUID()}`;
+        await storeTrackFile(trackId, file);
+
+        return {
+          id: trackId,
+          file,
+          name: file.name,
+          sizeLabel: formatBytes(file.size),
+          objectUrl: URL.createObjectURL(file)
+        };
+      })
+    );
 
     setPlaylist((current) => {
       const nextPlaylist = [...current, ...nextTracks];
@@ -332,6 +568,7 @@ export function App() {
     setPlaylist((current) => {
       for (const track of current) {
         URL.revokeObjectURL(track.objectUrl);
+        void deleteTrackFile(track.id);
       }
       return [];
     });
@@ -356,6 +593,7 @@ export function App() {
 
       if (track) {
         URL.revokeObjectURL(track.objectUrl);
+        void deleteTrackFile(track.id);
       }
 
       const nextPlaylist = current.filter((entry) => entry.id !== trackId);
@@ -432,7 +670,7 @@ export function App() {
         className="beatbox-hidden-input"
         onChange={(event) => {
           if (event.target.files) {
-            handleFiles(event.target.files);
+            void handleFiles(event.target.files);
           }
           event.currentTarget.value = '';
         }}
@@ -487,10 +725,14 @@ export function App() {
         }}
         onDrop={(event) => {
           event.preventDefault();
-          handleFiles(event.dataTransfer.files);
+          void handleFiles(event.dataTransfer.files);
         }}
       >
-        {!hasTracks ? (
+        {isHydrating ? (
+          <div className="beatbox-empty-state">
+            <span>Restoring BeatBox...</span>
+          </div>
+        ) : !hasTracks ? (
           <div className="beatbox-empty-state">
             <button type="button" className="beatbox-empty-button beatbox-primary" onClick={() => fileInputRef.current?.click()}>
               Load Audio

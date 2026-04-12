@@ -29,3 +29,5 @@
 - Changed playback state to follow real media events and playback intent, which restores the `Start Playing` fallback instead of leaving the UI stuck on a silent visualizer with a false `Pause` icon.
 - Fixed the remaining first-click import regression by waiting for media readiness with listeners attached before `audio.load()`, so the first selected track now advances into the visualizer stage instead of appearing to do nothing until a second import.
 - Expanded audio-file detection to accept common music file extensions even when the webview reports an empty MIME type for the selected file.
+- Removed React `StrictMode` from the webview root to stop intermittent first-run remount resets that could drop BeatBox back to the empty `Load Audio` screen after pausing.
+- Added webview session restoration backed by VS Code `getState`/`setState` plus IndexedDB-cached audio files so unexpected webview recreation can restore the loaded BeatBox session instead of falling back to the empty home screen.

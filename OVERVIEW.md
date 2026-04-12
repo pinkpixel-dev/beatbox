@@ -28,6 +28,8 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.
 - The first-load playback path now runs through a single active-track synchronization flow so importing a track does not double-load the audio element.
 - The first-import load path now registers media readiness listeners before reloading the element, which removes the remaining race where the first `Load Audio` could leave BeatBox on the empty state until a second attempt.
+- The webview root no longer uses React `StrictMode`, which avoids development-time remount cycles that were destabilizing first-run pause/resume behavior inside the VS Code webview.
+- The webview now snapshots queue/session metadata with `getState`/`setState` and stores imported `File` objects in IndexedDB, allowing BeatBox to rebuild the loaded session if VS Code recreates the webview unexpectedly.
 - Playback UI state now follows real media events instead of optimistic toggles, which keeps the `Start Playing` fallback visible when autoplay does not actually begin.
 - The playback layer handles file drop, queue state, transport controls, analyser setup, visualizer selection, delete mode, drag-reorder, and playback-intent handoff across track changes.
 
@@ -51,4 +53,6 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - No automated tests are in place yet.
 - Audio file data stays transient in-memory; there is no workspace-backed media library yet.
 - First-import behavior still needs dedicated smoke coverage in an actual VS Code webview so future playback refactors cannot quietly regress it.
+- First-run pause/resume also needs dedicated smoke coverage in the Extension Development Host because webview-specific remount quirks are easy to miss in a plain browser.
+- Unexpected webview recreation should now be survivable, but it still needs explicit regression coverage so the IndexedDB-backed restore path stays healthy.
 - More visualizers still need cleanup and migration inventory detail before broader parity claims.
