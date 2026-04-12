@@ -1,7 +1,7 @@
 # BeatBox
 
 <p align="center">
-  <img src="logo.png" alt="BeatBox logo" width="250">
+  <img src="https://res.cloudinary.com/dlbyddfav/image/upload/v1775985944/logo_yrelua.png" alt="BeatBox logo" width="250">
 </p>
 
 BeatBox turns the VS Code sidebar into a local music player with a gallery of reactive audio visualizers. It is built for focus sessions, coding playlists, and quick soundtrack control without leaving the editor.
