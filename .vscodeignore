@@ -4,7 +4,6 @@
 .vscode/**
 node_modules/**
 src/**
-visualizers/**
 screenshots/**
 webview-ui/node_modules/**
 webview-ui/src/**

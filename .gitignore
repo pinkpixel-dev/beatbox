@@ -7,7 +7,6 @@ webview-ui/dist/
 .DS_Store
 
 # Other
-/visualizers/
 CONCEPT.md
 OVERVIEW.md
 PLAN.md
