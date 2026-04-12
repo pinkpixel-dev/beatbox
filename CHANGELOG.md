@@ -2,6 +2,14 @@
 
 ## 2026-04-12
 
+- Added a screenshot gallery to `README.md` using the current BeatBox captures for featured visualizers plus the playlist and settings overlays.
+- Fixed the playlist delete-mode bug where closing the playlist window could leave delete mode active and cause later track clicks to remove songs instead of selecting them.
+- Changed both `Add Track` entry points to allow multi-select bulk append, while `Create Playlist` still replaces the queue with a fresh selection.
+- Added `Solar Flare` to the shipped BeatBox visualizer roster and wired the docs to reflect the new bundled renderer.
+- Reworked `README.md` so it reads like a VS Code Marketplace listing, including release-facing feature copy, privacy/scope notes, installation context, and the updated twenty-two visualizer roster.
+- Polished Marketplace packaging metadata in `package.json`, including gallery banner branding, stronger search keywords, Visualization categorization, and a `vscode:prepublish` build path for release packaging.
+- Validated the release packaging flow by generating and inspecting the `.vsix` contents from `npm run package`.
+- Refreshed `OVERVIEW.md`, `ROADMAP.md`, `PLAN.md`, `VISUALIZER_INVENTORY.md`, and `VISUALIZER_LIST.md` so the project docs consistently reflect `Solar Flare`, the current shipped lineup, and release-readiness status.
 - Tuned `BBS Glitch` with denser ANSI bar columns so it fills the webview better, and removed the large centered `ANSI BBS GLITCH` title text.
 - Tuned `Chibi Meter` so the bars are wider, the sprite mascots render larger, and inactive low-end characters no longer linger across the dead tail of the meter.
 - Ported the final four current-phase visualizers into the shared BeatBox runtime: `Aether Bloom`, `BBS Glitch`, `Chibi Meter`, and `Pixel Heartbeat`.

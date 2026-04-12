@@ -904,7 +904,13 @@ export function App() {
     setIsSettingsOpen(false);
   };
 
-  const openSingleTrackPicker = () => {
+  const closePlaylist = () => {
+    setIsPlaylistOpen(false);
+    setDeleteMode(false);
+    clearPlaylistDragState();
+  };
+
+  const openAddTrackPicker = () => {
     singleTrackInputRef.current?.click();
   };
 
@@ -927,6 +933,7 @@ export function App() {
         ref={singleTrackInputRef}
         type="file"
         accept="audio/*"
+        multiple
         className="beatbox-hidden-input"
         onChange={(event) => {
           if (event.target.files) {
@@ -964,7 +971,7 @@ export function App() {
           <IconButton
             label="Add track"
             title="Add track"
-            onClick={openSingleTrackPicker}
+            onClick={openAddTrackPicker}
             icon={<PlusIcon />}
           />
           <IconButton
@@ -1013,7 +1020,7 @@ export function App() {
           </div>
         ) : !hasTracks ? (
           <div className="beatbox-empty-state">
-            <button type="button" className="beatbox-empty-button beatbox-primary" onClick={openSingleTrackPicker}>
+            <button type="button" className="beatbox-empty-button beatbox-primary" onClick={openAddTrackPicker}>
               Add Track
             </button>
             <button type="button" className="beatbox-empty-button" onClick={openPlaylistPicker}>
@@ -1177,14 +1184,14 @@ export function App() {
         )}
 
         {isPlaylistOpen && hasTracks ? (
-          <div className="beatbox-modal-scrim" onClick={() => setIsPlaylistOpen(false)}>
+          <div className="beatbox-modal-scrim" onClick={closePlaylist}>
             <section className="beatbox-modal" onClick={(event) => event.stopPropagation()}>
               <div className="beatbox-modal-header">
                 <div>
                   <span className="beatbox-modal-title">Playlist</span>
                   <small>{deleteMode ? 'Click a track to remove it' : 'Drag tracks to reorder'}</small>
                 </div>
-                <button type="button" className="beatbox-close" onClick={() => setIsPlaylistOpen(false)}>
+                <button type="button" className="beatbox-close" onClick={closePlaylist}>
                   <CloseIcon />
                 </button>
               </div>
@@ -1257,7 +1264,7 @@ export function App() {
                         }
 
                         setCurrentIndex(index);
-                        setIsPlaylistOpen(false);
+                        closePlaylist();
                       }}
                     >
                       {!deleteMode ? (
