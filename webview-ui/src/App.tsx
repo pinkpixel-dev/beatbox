@@ -4,6 +4,9 @@ import { VisualizerCanvas } from './components/VisualizerCanvas';
 import type { PlaylistTrack } from './types';
 import { visualizers } from './visualizers';
 
+const AUDIO_FILE_EXTENSION_PATTERN =
+  /\.(aac|aif|aiff|flac|m4a|mid|midi|mp3|mp4|oga|ogg|opus|wav|weba|webm)$/i;
+
 export function App() {
   const [playlist, setPlaylist] = useState<PlaylistTrack[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -187,14 +190,17 @@ export function App() {
         reject(new Error('BeatBox could not read the selected audio file.'));
       };
       const cleanup = () => {
+        audio.removeEventListener('loadedmetadata', onReady);
         audio.removeEventListener('canplay', onReady);
         audio.removeEventListener('loadeddata', onReady);
         audio.removeEventListener('error', onError);
       };
 
+      audio.addEventListener('loadedmetadata', onReady, { once: true });
       audio.addEventListener('canplay', onReady, { once: true });
       audio.addEventListener('loadeddata', onReady, { once: true });
       audio.addEventListener('error', onError, { once: true });
+      audio.load();
     });
   };
 
@@ -205,8 +211,10 @@ export function App() {
     }
 
     if (audio.src !== track.objectUrl) {
+      audio.pause();
       audio.src = track.objectUrl;
-      audio.load();
+      setProgress(0);
+      setIsAudioReady(false);
     }
 
     audio.muted = false;
@@ -282,7 +290,9 @@ export function App() {
   };
 
   const handleFiles = (files: FileList | File[]) => {
-    const supportedFiles = Array.from(files).filter((file) => file.type.startsWith('audio/'));
+    const supportedFiles = Array.from(files).filter(
+      (file) => file.type.startsWith('audio/') || AUDIO_FILE_EXTENSION_PATTERN.test(file.name)
+    );
     const hadExistingPlaylist = playlistRef.current.length > 0;
 
     if (supportedFiles.length === 0) {

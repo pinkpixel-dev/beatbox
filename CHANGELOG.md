@@ -27,3 +27,5 @@
 - Added a cleaned-up `npm run package` flow that builds the extension and writes a `.vsix` into `dist/`.
 - Fixed the first-import playback race so BeatBox no longer tries to load the same track from both the file handler and the active-track effect.
 - Changed playback state to follow real media events and playback intent, which restores the `Start Playing` fallback instead of leaving the UI stuck on a silent visualizer with a false `Pause` icon.
+- Fixed the remaining first-click import regression by waiting for media readiness with listeners attached before `audio.load()`, so the first selected track now advances into the visualizer stage instead of appearing to do nothing until a second import.
+- Expanded audio-file detection to accept common music file extensions even when the webview reports an empty MIME type for the selected file.

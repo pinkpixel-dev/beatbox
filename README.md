@@ -22,6 +22,7 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Visualizer rendering based on a fixed scene ratio so resize scales the composition instead of distorting it
 - Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
 - First imported track now follows a single load/play pipeline so it does not need a second import before BeatBox recognizes it
+- First-click audio loading now attaches readiness listeners before forcing the media reload, so the first imported track consistently advances into the visualizer stage instead of waiting for a second `Load Audio`
 - Playback controls now wait for the media element to enter a real playing state before swapping the UI to `Pause`
 - Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
 - Web Audio analyser pipeline for shared frequency/time-domain frame data
@@ -93,7 +94,7 @@ Use this quick first-run checklist after pressing `F5`:
 8. Toggle delete mode with the trash icon and confirm clicking a playlist item removes it.
 9. Open `Settings` and verify the visualizer selector plus autoplay and loop toggles respond.
 10. Resize the sidebar and confirm the visualizer composition scales proportionally instead of visibly stretching or re-spacing itself.
-11. Confirm the first imported track loads on the first try, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
+11. Confirm the first imported track loads on the first try, switches the UI out of the empty state immediately, and that BeatBox either begins playback immediately or shows `Start Playing` instead of a false `Pause` state.
 12. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 
 ## Design Direction
@@ -105,4 +106,5 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 - Port additional canvas-first visualizers into the shared module system
 - Introduce message passing between the extension host and the webview for persisted preferences
 - Add playlist persistence and visualizer selection restore
+- Add a targeted smoke test around first-import behavior in the VS Code webview so this regression stays locked down
 - Add tests and packaging polish for Marketplace distribution
