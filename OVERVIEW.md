@@ -44,8 +44,11 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - `webview-ui/src/types.ts` defines the shared `VisualizerModule`, `VisualizerInstance`, and `VisualizerFrame` contract.
 - `webview-ui/src/visualizers/index.ts` is the registry entry point.
 - `webview-ui/src/components/VisualizerCanvas.tsx` now guards renderer init/resize/render failures and surfaces an in-stage fallback message instead of silently blanking the visualizer area.
+- `webview-ui/src/visualizers/confettiBlast.ts` now keeps its bubble field centered around the burst core and uses a larger center glow so the BeatBox version better matches the original composition.
+- `webview-ui/src/visualizers/lumenade.ts` now focuses on sparse reactive glow splashes without the extra bottom bars, bringing it closer to the original softer light field.
 - `webview-ui/src/visualizers/metallicCandy.ts` ports the metallic candy meter into the shared renderer contract, is now the default selection, has been tuned to reduce harsh flashing, and keeps its shared scene constants at module scope so helper functions can reuse them without TypeScript visibility issues.
 - `webview-ui/src/visualizers/pixelParty.ts` is the first normalized renderer, ported from the archived HTML source into a pure canvas module with no embedded upload UI or standalone page controls.
+- `webview-ui/src/visualizers/rainbowWaveform.ts` now pushes a brighter beam field and stronger waveform glow so the BeatBox version reacts more like the original renderer.
 
 ## Initial Decisions
 

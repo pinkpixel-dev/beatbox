@@ -31,7 +31,7 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - The transport overlay now includes a shuffle toggle that avoids replaying tracks until the full shuffled cycle is exhausted, keeps previous-track support through shuffle history, and shows a clear active highlight when shuffle is enabled
 - The transport overlay now includes a repeat control with `off`, `repeat song`, and `repeat playlist` modes, plus a compact dropdown for switching modes in place, and `repeat song` now replays immediately when the track ends
 - The transport progress bar now supports click-and-drag scrubbing so users can seek within the current song directly from the stage
-- Two bundled visualizers are now available, with `Metallic Candy` as the default install experience
+- Five bundled visualizers are now available, with `Metallic Candy` as the default install experience and tuned `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` ports added to the picker, including a larger `Confetti Blast` center burst
 - The settings visualizer picker now uses a compact custom dark BeatBox dropdown with its own scrollbar, and the obsolete `Engine`/`Mode` summary cards have been removed
 - The `Metallic Candy` renderer now keeps its scene constants at module scope so the helper draw functions stay type-safe and free of TypeScript private-member access errors
 - The webview build now runs an explicit TypeScript check before bundling, and the visualizer canvas shows an in-stage fallback card if a renderer throws during init, resize, or render
@@ -119,6 +119,7 @@ Use this quick first-run checklist after pressing `F5`:
 22. Let the first imported track play for a few seconds and confirm BeatBox does not unexpectedly fall back to the empty home screen.
 23. Collapse and expand the transport pod, then adjust volume from the stage overlay.
 24. Temporarily break a visualizer during development and confirm BeatBox shows the in-stage renderer fallback instead of blanking the whole stage.
+25. Switch through `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` and confirm each visualizer mounts, animates, and reacts to playback without breaking transport or queue state.
 
 ## Design Direction
 
@@ -127,6 +128,7 @@ The first pass leans into Pink Pixel branding with a deep midnight base, pink-to
 ## Next Steps
 
 - Port additional canvas-first visualizers into the shared module system
+- Port one mid-complexity visualizer next now that the three easy single-canvas candidates are in place
 - Introduce message passing between the extension host and the webview for extension-backed preferences
 - Add real extension preference persistence for autoplay, loop, shuffle, collapsed transport state, and default visualizer selection
 - Add regression coverage around the dedicated `Create Playlist` multi-file import flow and shuffle traversal

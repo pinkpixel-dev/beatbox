@@ -46,3 +46,9 @@
 - Added repeat modes for `off`, `repeat song`, and `repeat playlist`, including a compact transport dropdown and matching settings control.
 - Made the stage progress bar interactive so users can click or drag it to seek within the current song.
 - Fixed `Repeat Song` so BeatBox now immediately replays the current track when it ends instead of waiting for another manual `Play` click.
+- Ported `Confetti Blast`, `Lumenade`, and `Rainbow Waveform` into the shared visualizer runtime, bringing the bundled BeatBox visualizer set up to five options.
+- Updated the roadmap and inventory to mark the three easy single-canvas ports complete and document their integration notes.
+- Tuned `Confetti Blast` so its glow bubbles stay centered around the burst instead of drifting down into a clipped bottom row in the BeatBox stage.
+- Increased the `Confetti Blast` center burst size so the core reads larger in the BeatBox stage.
+- Simplified `Lumenade` into a sparser glow field and removed the added bottom bars so it reads closer to the original visualizer.
+- Brightened `Rainbow Waveform` and increased its beam and waveform responsiveness so the BeatBox port feels closer to the original source look.
