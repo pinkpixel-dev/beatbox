@@ -108,10 +108,6 @@ BeatBox currently ships with twenty-two visualizers:
 - `Synthwave`
 - `Unicorn Magic`
 
-`Solar Flare` adds a dramatic starfield-and-corona scene with long reactive rays, heat-wave rings, and a pulsing sun core that expands with the music.
-
-Archived experiments like `Sonic Sphere` and `Swirling Binary` remain intentionally out of the shipped picker for now.
-
 ## Using BeatBox
 
 1. Open BeatBox from the activity bar or the Explorer sidebar.
