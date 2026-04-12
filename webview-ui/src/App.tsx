@@ -1559,12 +1559,12 @@ function VolumeIcon() {
 function GripIcon() {
   return (
     <SvgIcon>
-      <circle cx="9" cy="7" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="7" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="12" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="12" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="9" cy="17" r="0.9" fill="currentColor" stroke="none" />
-      <circle cx="15" cy="17" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="8" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="13" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="13" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="10" cy="18" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="16" cy="18" r="0.9" fill="currentColor" stroke="none" />
     </SvgIcon>
   );
 }

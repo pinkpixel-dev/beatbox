@@ -31,7 +31,7 @@ BeatBox is a VS Code extension project that turns the sidebar into a local music
 - The playlist overlay is now a constrained panel with its own scrollbar, so long queues and delete-mode browsing do not require resizing the VS Code window.
 - Playlist rows now render as a single-line truncated title without a filesize sublabel, which keeps the queue compact and prevents sideways overflow from introducing a horizontal scrollbar.
 - The playlist panel now uses a fixed capped height with a vertical flex stack so queue rows retain a stable height and the list scrolls instead of collapsing when more tracks are added.
-- Playlist reordering now shows a dedicated drag grip, highlights the current drop target, and auto-scrolls the list when a dragged item nears the top or bottom edge of the overlay.
+- Playlist reordering now shows a dedicated drag grip, highlights the current drop target, auto-scrolls the list when a dragged item nears the top or bottom edge of the overlay, and uses a slightly tighter row treatment for a cleaner compact queue.
 - The settings modal now uses a compact custom visualizer dropdown instead of the browser-native `<select>`, which avoids unreadable white option menus inside the VS Code webview, keeps long visualizer lists scrollable with a visible internal scrollbar, uses denser option rows, and removes the obsolete `Engine`/`Mode` info cards.
 - Pixel Party now renders from a fixed logical scene so resizing scales the whole composition more consistently.
 - The canvas is fit inside an aspect-ratio box within the stage so the visualizer can scale down vertically without overflowing the webview.

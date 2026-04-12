@@ -25,6 +25,7 @@ The extension manifest is intentionally kept compatible with mainstream stable V
 - Playlist rows now show a single truncated track title with ellipsis, and the extra filesize line has been removed to keep the queue compact
 - Playlist rows and settings visualizer options now use a shorter vertical footprint so longer lists fit more items before scrolling
 - The settings visualizer dropdown now keeps its own scrollbar visible again after the denser option sizing update, so lower visualizers remain reachable
+- Playlist rows now use slightly tighter padding, and the grip dots have been nudged into a more centered position inside the handle
 - Visualizer rendering based on a fixed scene ratio so resize scales the composition instead of distorting it
 - Canvas fitting constrained to an aspect-ratio box inside the available stage so vertical resize keeps the scene visible
 - First imported track now follows a single load/play pipeline so it does not need a second import before BeatBox recognizes it
