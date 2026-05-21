@@ -2,7 +2,7 @@
   "name": "beatbox",
   "displayName": "BeatBox",
   "description": "Play local music in the VS Code sidebar with a polished playlist UI and immersive bundled visualizers.",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "publisher": "pinkpixel",
   "license": "SEE LICENSE IN LICENSE",
   "icon": "icon.png",
@@ -26,7 +26,7 @@
     "email": "admin@pinkpixel.dev"
   },
   "engines": {
-    "vscode": "^1.85.0"
+    "vscode": ">=1.85.0"
   },
   "categories": [
     "Visualization",

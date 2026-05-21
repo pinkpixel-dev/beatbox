@@ -1,13 +1,36 @@
-<svg width="128" height="128" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg">
-  <rect width="128" height="128" rx="30" fill="#11111A"/>
-  <rect x="18" y="18" width="92" height="92" rx="24" fill="url(#paint0_linear_0_1)"/>
-  <circle cx="42" cy="64" r="12" fill="#11111A"/>
-  <circle cx="86" cy="64" r="12" fill="#11111A"/>
-  <path d="M55 44C55 39.5817 58.5817 36 63 36H65C69.4183 36 73 39.5817 73 44V84C73 88.4183 69.4183 92 65 92H63C58.5817 92 55 88.4183 55 84V44Z" fill="#11111A"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="100%" height="100%">
   <defs>
-    <linearGradient id="paint0_linear_0_1" x1="18" y1="18" x2="110" y2="110" gradientUnits="userSpaceOnUse">
-      <stop stop-color="#EC4899"/>
-      <stop offset="1" stop-color="#8B5CF6"/>
+    <!-- Badass Neon Gradient for Sizzlebop -->
+    <linearGradient id="pinkNeon" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FF2A85" />
+      <stop offset="100%" stop-color="#8A2BE2" />
+    </linearGradient>
+
+    <!-- Sleek Dark Box Gradient -->
+    <linearGradient id="darkBox" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#242430" />
+      <stop offset="100%" stop-color="#121218" />
     </linearGradient>
   </defs>
+
+  <!-- Outer Box -->
+  <rect x="4" y="4" width="56" height="56" rx="14" fill="url(#darkBox)" stroke="url(#pinkNeon)" stroke-width="2.5" />
+
+  <!-- Audio Visualizer Bars -->
+  <!-- Set to 45% opacity so the center plate pops hard over them -->
+  <g fill="url(#pinkNeon)" opacity="0.45">
+    <rect x="9" y="26" width="4" height="12" rx="2" />
+    <rect x="16" y="20" width="4" height="24" rx="2" />
+    <rect x="23" y="14" width="4" height="36" rx="2" />
+    <rect x="30" y="10" width="4" height="44" rx="2" />
+    <rect x="37" y="16" width="4" height="32" rx="2" />
+    <rect x="44" y="22" width="4" height="20" rx="2" />
+    <rect x="51" y="24" width="4" height="16" rx="2" />
+  </g>
+
+  <!-- Center Cutout Plate for Play Button -->
+  <circle cx="32" cy="32" r="15" fill="#121218" stroke="url(#pinkNeon)" stroke-width="1.5" />
+
+  <!-- Play Button Triangle (Rounded Corners using stroke-linejoin) -->
+  <polygon points="28,24 28,40 40,32" fill="url(#pinkNeon)" stroke="url(#pinkNeon)" stroke-width="2.5" stroke-linejoin="round" />
 </svg>
